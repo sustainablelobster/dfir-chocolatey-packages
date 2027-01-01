@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/EvtxECmd.zip
+    URL: https://download.ericzimmermanstools.com/net/EvtxECmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 7C0EB3D88D9C51850B52D4C60BC4412E4AEE1E4879641ED484847555A56CE17D
+    SHA256: CCF884FCD8C982A562DA79F7559BBB1DEC8E765A31D3F1A4864BF2FC191ECBBD

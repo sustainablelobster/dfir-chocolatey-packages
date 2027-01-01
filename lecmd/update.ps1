@@ -13,7 +13,7 @@ function global:au_SearchReplace {
 function global:au_GetLatest {
     $LatestReleasePage = Invoke-WebRequest -UseBasicParsing `
             -Uri 'https://raw.githubusercontent.com/EricZimmerman/ericzimmerman.github.io/refs/heads/master/docs/index.md'
-    if ($LatestReleasePage.Content -notmatch 'LECmd.*&vert;\s*\[([\d.]+)\]\((.*/net9/LECmd.zip)\)') {
+    if ($LatestReleasePage.Content -notmatch '(?im)^\|[^|\r\n]*\bLECmd\b[^|\r\n]*\|[^|\r\n]*?&vert;\s*\[([\d.]+)\]\((https://download\.ericzimmermanstools\.com/net(?:10)?/LECmd\.zip)\)') {
         throw "Unable to find tool info"
     }
 

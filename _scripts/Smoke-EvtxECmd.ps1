@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Uninstall)
+param([string]$Package = "evtxecmd", [switch]$Uninstall)
 
 $ErrorActionPreference = 'Stop'
 

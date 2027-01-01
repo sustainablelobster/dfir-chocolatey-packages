@@ -31,7 +31,7 @@ For those in Law Enforcement, SumECmd may not have an immediate use unless the s
 For those in the Private Sector, SumECmd can provide helpful information regarding which compromised accounts have authenticated where and when within a Domain. Additionally, having visibility into the DNS history of a Domain for the current year and previous 2 years is incredibly helpful when trying to figure out which IP address resolved to which host when.
 ]]></description>
     <dependencies>
-      <dependency id="dotnet-9.0-runtime" version="9.0.0" />
+      <dependency id="dotnet-10.0-runtime" version="10.0.0" />
     </dependencies>
   </metadata>
   <files>

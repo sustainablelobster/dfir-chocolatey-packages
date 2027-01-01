@@ -31,7 +31,7 @@ For those in Law Enforcement, this tool is useful for parsing the SRUM database 
 For those in the Private Sector, this tool is useful for parsing the SRUM database which can provide another source of program execution for potentially malicious executables. Additionally, Bytes Sent and Bytes Received can sometimes be the only indicator of data exfiltration in the instance of a ransomware case. If a case is known to involve data exfiltration, the SRUM database should be a mandatory artifact to parse and analyze so long as the suspected data exfiltration occurred within the 30 days of when the SRUM database was parsed.
 ]]></description>
     <dependencies>
-      <dependency id="dotnet-9.0-runtime" version="9.0.0" />
+      <dependency id="dotnet-10.0-runtime" version="10.0.0" />
     </dependencies>
   </metadata>
   <files>

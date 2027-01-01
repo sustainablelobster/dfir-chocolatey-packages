@@ -18,7 +18,7 @@
     <packageSourceUrl>https://github.com/sustainablelobster/dfir-chocolatey-packages/tree/master/registryexplorer</packageSourceUrl>
     <docsUrl>https://leanpub.com/eztoolsmanuals</docsUrl>
     <dependencies>
-      <dependency id="dotnet-9.0-desktopruntime" version="9.0.0" />
+      <dependency id="dotnet-10.0-desktopruntime" version="10.0.0" />
     </dependencies>
   </metadata>
   <files>

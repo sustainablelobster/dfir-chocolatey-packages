@@ -3,24 +3,75 @@ name: Windows package installation
 on:
   pull_request:
     paths:
-      - 'evtxecmd/**'
+      - '**/update.ps1'
+      - '**/*.nuspec'
+      - '**/tools/**'
+      - '_scripts/Build-PackageCandidate.ps1'
       - '_scripts/Test-PackageInstall.ps1'
-      - '_scripts/Smoke-EvtxECmd.ps1'
+      - '_scripts/Smoke-*.ps1'
+      - '_scripts/zimmerman-test-catalog.json'
       - '.github/workflows/package-install-test.yml'
   workflow_dispatch:
+    inputs:
+      package:
+        description: Package ID (empty tests every supported package)
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 jobs:
-  evtxecmd:
-    name: EvtxECmd (${{ matrix.mode }})
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.plan.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        shell: pwsh
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REQUESTED_PACKAGE: ${{ inputs.package }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $catalog = Get-Content _scripts/zimmerman-test-catalog.json -Raw | ConvertFrom-Json -AsHashtable
+          $known = @($catalog.Keys | Sort-Object)
+          if ($env:EVENT -eq 'workflow_dispatch') {
+              if ($env:REQUESTED_PACKAGE) {
+                  if ($known -notcontains $env:REQUESTED_PACKAGE) { throw 'Unknown package smoke-test configuration' }
+                  $selected = @($env:REQUESTED_PACKAGE)
+              } else {
+                  $selected = $known
+              }
+          } else {
+              $changed = @(git diff --name-only "$($env:BASE_SHA)...$($env:HEAD_SHA)")
+              if ($LASTEXITCODE -ne 0) { throw 'Cannot determine changed packages' }
+              if ($changed | Where-Object { $_ -like '_scripts/*' -or $_ -like '.github/workflows/package-install-test.yml' }) {
+                  $selected = $known
+              } else {
+                  $selected = @($changed | ForEach-Object { ($_ -split '/')[0] } | Where-Object { $known -contains $_ } | Sort-Object -Unique)
+                  if ($selected.Count -eq 0) { throw 'Changed package is missing a runtime smoke-test configuration' }
+              }
+          }
+          "packages=$(ConvertTo-Json -InputObject @($selected) -Compress)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.packages != '[]'
+    name: Build ${{ matrix.package }}
     runs-on: windows-2025
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
-        mode: [fresh, upgrade]
+        package: ${{ fromJSON(needs.plan.outputs.packages) }}
     defaults:
       run:
         shell: powershell
@@ -35,6 +86,43 @@ jobs:
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
           Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force
           Install-Module -Name AU -RequiredVersion 2022.10.24 -Scope CurrentUser -Force -AllowClobber
-      - name: Build, install, smoke-test and uninstall candidate
+      - name: Build candidate once
         run: |
-          .\_scripts\Test-PackageInstall.ps1 -Package evtxecmd -Mode '${{ matrix.mode }}' -SmokeTest .\_scripts\Smoke-EvtxECmd.ps1
+          .\_scripts\Build-PackageCandidate.ps1 -Package '${{ matrix.package }}' -OutputDirectory "$env:RUNNER_TEMP\candidate"
+      - name: Save immutable candidate archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ matrix.package }}
+          path: ${{ runner.temp }}/candidate
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  install:
+    needs: [plan, build]
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.packages != '[]'
+    name: ${{ matrix.package }} (${{ matrix.mode }})
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        package: ${{ fromJSON(needs.plan.outputs.packages) }}
+        mode: [fresh, upgrade]
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out test scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Retrieve the exact built candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate-${{ matrix.package }}
+          path: ${{ runner.temp }}/candidate
+      - name: Install, run and uninstall candidate
+        run: |
+          .\_scripts\Test-PackageInstall.ps1 -Package '${{ matrix.package }}' -Mode '${{ matrix.mode }}' -SmokeTest .\_scripts\Smoke-Zimmerman.ps1 -CandidateDirectory "$env:RUNNER_TEMP\candidate"

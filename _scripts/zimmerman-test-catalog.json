@@ -1,0 +1,111 @@
+{
+  "evtxecmd": {
+    "exe": "EvtxECmd.exe",
+    "gui": false,
+    "specialSmoke": "Smoke-EvtxECmd.ps1"
+  },
+  "amcacheparser": {
+    "exe": "AmcacheParser.exe",
+    "gui": false
+  },
+  "appcompat-cacheparser": {
+    "exe": "AppCompatCacheParser.exe",
+    "gui": false
+  },
+  "bstrings": {
+    "exe": "bstrings.exe",
+    "gui": false
+  },
+  "ezviewer": {
+    "exe": "EZViewer.exe",
+    "gui": true
+  },
+  "hasher-erz": {
+    "exe": "hasher.exe",
+    "gui": true
+  },
+  "iisgeolocate": {
+    "exe": "iisGeoLocate.exe",
+    "gui": false
+  },
+  "jlecmd": {
+    "exe": "JLECmd.exe",
+    "gui": false
+  },
+  "jumplistexplorer": {
+    "exe": "JumpListExplorer.exe",
+    "gui": true
+  },
+  "lecmd": {
+    "exe": "LECmd.exe",
+    "gui": false
+  },
+  "mftecmd": {
+    "exe": "MFTECmd.exe",
+    "gui": false
+  },
+  "mftexplorer": {
+    "exe": "MFTExplorer.exe",
+    "gui": true
+  },
+  "pecmd": {
+    "exe": "PECmd.exe",
+    "gui": false
+  },
+  "rbcmd": {
+    "exe": "RBCmd.exe",
+    "gui": false
+  },
+  "recentfilecacheparser": {
+    "exe": "RecentFileCacheParser.exe",
+    "gui": false
+  },
+  "recmd": {
+    "exe": "RECmd.exe",
+    "gui": false
+  },
+  "registryexplorer": {
+    "exe": "RegistryExplorer.exe",
+    "gui": true
+  },
+  "rla": {
+    "exe": "rla.exe",
+    "gui": false
+  },
+  "sbecmd": {
+    "exe": "SBECmd.exe",
+    "gui": false
+  },
+  "sdbexplorer": {
+    "exe": "SDBExplorer.exe",
+    "gui": true
+  },
+  "shellbagsexplorer": {
+    "exe": "ShellBagsExplorer.exe",
+    "gui": true
+  },
+  "sqlecmd": {
+    "exe": "SQLECmd.exe",
+    "gui": false
+  },
+  "srumecmd": {
+    "exe": "SrumECmd.exe",
+    "gui": false
+  },
+  "sumecmd": {
+    "exe": "SumECmd.exe",
+    "gui": false
+  },
+  "timelineexplorer": {
+    "exe": "TimelineExplorer.exe",
+    "gui": true
+  },
+  "vscmount": {
+    "exe": "VSCMount.exe",
+    "gui": false
+  },
+  "wxtcmd": {
+    "exe": "WxTCmd.exe",
+    "gui": false
+  }
+}

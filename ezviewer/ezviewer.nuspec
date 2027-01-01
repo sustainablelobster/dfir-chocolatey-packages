@@ -27,7 +27,7 @@ For those in Law Enforcement, this tool is useful for bringing on site to a sear
 For those in the Private Sector, this tool is useful for bringing on site to a client engagement and not having to worry about having a certain application to open a certain file type.
 ]]></description>
     <dependencies>
-      <dependency id="dotnet-9.0-desktopruntime" version="9.0.0" />
+      <dependency id="dotnet-10.0-desktopruntime" version="10.0.0" />
     </dependencies>
   </metadata>
   <files>

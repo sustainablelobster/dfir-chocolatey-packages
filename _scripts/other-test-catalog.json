@@ -1,4 +1,17 @@
 {
-  "arsenalimagemounter": { "exe": "ArsenalImageMounter.exe", "gui": true, "fixedVersion": "3.13.368.20270101" },
-  "hibernation-recon": { "exe": "HibernationRecon.exe", "gui": true, "fixedVersion": "1.2.3.97" }
+  "arsenalimagemounter": {
+    "exe": "ArsenalImageMounter.exe",
+    "gui": true,
+    "fixedVersion": "3.13.368.20270101"
+  },
+  "hibernation-recon": {
+    "exe": "HibernationRecon.exe",
+    "gui": true,
+    "fixedVersion": "1.2.3.97"
+  },
+  "dcode": {
+    "exe": "DCode.exe",
+    "gui": true,
+    "nativeGui": true
+  }
 }

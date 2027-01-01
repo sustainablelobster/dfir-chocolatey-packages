@@ -12,6 +12,7 @@ on:
       - '_scripts/Smoke-*.ps1'
       - '_scripts/zimmerman-test-catalog.json'
       - '_scripts/leapp-test-catalog.json'
+      - '_scripts/other-test-catalog.json'
       - '.github/workflows/package-install-test.yml'
   workflow_dispatch:
     inputs:
@@ -45,7 +46,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $catalog = Get-Content _scripts/zimmerman-test-catalog.json -Raw | ConvertFrom-Json -AsHashtable
           $leapp = Get-Content _scripts/leapp-test-catalog.json -Raw | ConvertFrom-Json -AsHashtable
-          $known = @(@($catalog.Keys) + @($leapp.Keys) | Sort-Object)
+          $other = Get-Content _scripts/other-test-catalog.json -Raw | ConvertFrom-Json -AsHashtable
+          $known = @(@($catalog.Keys) + @($leapp.Keys) + @($other.Keys) | Sort-Object)
           if ($env:EVENT -eq 'workflow_dispatch') {
               if ($env:REQUESTED_PACKAGE) {
                   if ($known -notcontains $env:REQUESTED_PACKAGE) { throw 'Unknown package smoke-test configuration' }
@@ -96,6 +98,12 @@ jobs:
           Install-Module -Name AU -RequiredVersion 2022.10.24 -Scope CurrentUser -Force -AllowClobber
       - name: Build candidate once
         run: |
+          $other = Get-Content _scripts/other-test-catalog.json -Raw | ConvertFrom-Json
+          $fix = $other.PSObject.Properties['${{ matrix.package }}']
+          if ($fix -and $fix.Value.fixedVersion) {
+              $current = [version](([xml](Get-Content '${{ matrix.package }}/${{ matrix.package }}.nuspec' -Raw)).package.metadata.version)
+              if ([version]$fix.Value.fixedVersion -gt $current) { $global:au_Version = $fix.Value.fixedVersion }
+          }
           .\_scripts\Build-PackageCandidate.ps1 -Package '${{ matrix.package }}' -OutputDirectory "$env:RUNNER_TEMP\candidate"
       - name: Save immutable candidate archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -133,7 +141,8 @@ jobs:
           path: ${{ runner.temp }}/candidate
       - name: Install, run and uninstall candidate
         run: |
-          $smoke = if ('${{ matrix.package }}' -match '^(aleapp|ileapp)(-gui)?$') { '.\_scripts\Smoke-Leapp.ps1' } else { '.\_scripts\Smoke-Zimmerman.ps1' }
+          $other = Get-Content _scripts/other-test-catalog.json -Raw | ConvertFrom-Json
+          $smoke = if ('${{ matrix.package }}' -match '^(aleapp|ileapp)(-gui)?$') { '.\_scripts\Smoke-Leapp.ps1' } elseif ($other.PSObject.Properties['${{ matrix.package }}']) { '.\_scripts\Smoke-Other.ps1' } else { '.\_scripts\Smoke-Zimmerman.ps1' }
           .\_scripts\Test-PackageInstall.ps1 -Package '${{ matrix.package }}' -Mode '${{ matrix.mode }}' -SmokeTest $smoke -CandidateDirectory "$env:RUNNER_TEMP\candidate"
 
   coinstall:

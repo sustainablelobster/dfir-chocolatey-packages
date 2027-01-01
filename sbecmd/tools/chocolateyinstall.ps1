@@ -4,8 +4,8 @@ $toolsDir = "$(Split-Path -parent $MyInvocation.MyCommand.Definition)"
 $packageArgs = @{
   packageName   = $env:ChocolateyPackageName
   unzipLocation = $toolsDir
-  url           = 'https://download.ericzimmermanstools.com/net9/SBECmd.zip'
-  checksum      = '88edb98a32baaf68114aa106f25f999e46d387d9d0003d3222a1168cc1b7eb9b'
+  url           = 'https://download.ericzimmermanstools.com/net/SBECmd.zip'
+  checksum      = '0edbd226b5a95ae504810dda3479bd0919cd38edc90ea8daf1a9d6d7b693f34d'
   checksumType  = 'sha256'
 }
 

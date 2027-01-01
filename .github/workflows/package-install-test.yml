@@ -1,0 +1,40 @@
+name: Windows package installation
+
+on:
+  pull_request:
+    paths:
+      - 'evtxecmd/**'
+      - '_scripts/Test-PackageInstall.ps1'
+      - '_scripts/Smoke-EvtxECmd.ps1'
+      - '.github/workflows/package-install-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evtxecmd:
+    name: EvtxECmd (${{ matrix.mode }})
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [fresh, upgrade]
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned AU module
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force
+          Install-Module -Name AU -RequiredVersion 2022.10.24 -Scope CurrentUser -Force -AllowClobber
+      - name: Build, install, smoke-test and uninstall candidate
+        run: |
+          .\_scripts\Test-PackageInstall.ps1 -Package evtxecmd -Mode '${{ matrix.mode }}' -SmokeTest .\_scripts\Smoke-EvtxECmd.ps1

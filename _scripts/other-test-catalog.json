@@ -9,6 +9,11 @@
     "gui": true,
     "fixedVersion": "1.2.3.97"
   },
+  "dcode": {
+    "exe": "DCode.exe",
+    "gui": true,
+    "nativeGui": true
+  },
   "python3-virtualenv": {
     "kind": "virtualenv",
     "fixedVersion": "21.19.0.20270101"

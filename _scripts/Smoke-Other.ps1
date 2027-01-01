@@ -60,21 +60,23 @@ if ($entry.kind -in 'virtualenv','volatility') {
 }
 
 $shim = Join-Path $env:ChocolateyInstall "bin\$($entry.exe)"
+$roots = if ($entry.nativeGui) { @(Join-Path ${env:ProgramFiles(x86)} "Digital Detective"; Join-Path $env:ProgramFiles "Digital Detective") } else { @($toolDir) }
+function Find-InstalledExe {
+    foreach ($root in $roots) {
+        if (Test-Path -LiteralPath $root) { Get-ChildItem -LiteralPath $root -Recurse -Filter $entry.exe -File }
+    }
+}
 
 if ($Uninstall) {
     if (Test-Path -LiteralPath $shim) { throw "$Package shim survived uninstall" }
-    if (Test-Path -LiteralPath $toolDir) {
-        if (Get-ChildItem -LiteralPath $toolDir -Recurse -Filter $entry.exe) {
-            throw "$Package executable survived uninstall"
-        }
-    }
+    if (@(Find-InstalledExe).Count -ne 0) { throw "$Package executable survived uninstall" }
     return
 }
 
-$executables = @(Get-ChildItem -LiteralPath $toolDir -Recurse -Filter $entry.exe -File)
+$executables = @(Find-InstalledExe)
 if ($executables.Count -ne 1) { throw "Expected exactly one installed $($entry.exe), got $($executables.Count)" }
 $exe = $executables[0]
-if (-not (Test-Path -LiteralPath $shim)) { throw "Missing installed shim for $($entry.exe)" }
+if (-not $entry.nativeGui -and -not (Test-Path -LiteralPath $shim)) { throw "Missing installed shim for $($entry.exe)" }
 
 # Hosted runners already have several runtimes installed. Verify declared package
 # dependencies against the app's requested shared frameworks so preinstalled
@@ -94,12 +96,12 @@ if (Test-Path -LiteralPath $runtimeConfig) {
         switch ($framework.name) {
             'Microsoft.WindowsDesktop.App' {
                 if ($dependencies -notcontains "dotnet-$major.0-desktopruntime") {
-                    throw 'Undeclared .NET $major Desktop Runtime dependency'
+                    throw "Undeclared .NET $major Desktop Runtime dependency"
                 }
             }
             'Microsoft.NETCore.App' {
                 if ($dependencies -notcontains "dotnet-$major.0-runtime" -and $dependencies -notcontains "dotnet-$major.0-desktopruntime") {
-                    throw 'Undeclared .NET $major Runtime dependency'
+                    throw "Undeclared .NET $major Runtime dependency"
                 }
             }
             default { throw "Shared framework $($framework.name) needs dependency review" }

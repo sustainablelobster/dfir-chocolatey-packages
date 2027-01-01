@@ -20,7 +20,7 @@ if ($entry.kind -in 'virtualenv','volatility') {
         } else {
             $python = $env:DFIR_TEST_VIRTUALENV_PYTHON
             if (-not $python) { throw 'Missing exact Python from runtime test' }
-            & $python -c 'import importlib.util, sys; sys.exit(1 if importlib.util.find_spec("virtualenv") else 0)'
+            & $python -c "import importlib.util, sys; sys.exit(1 if importlib.util.find_spec('virtualenv') else 0)"
             if ($LASTEXITCODE -ne 0) { throw 'virtualenv still importable after uninstall' }
         }
         return
@@ -35,7 +35,7 @@ if ($entry.kind -in 'virtualenv','volatility') {
         $venv = Join-Path $env:RUNNER_TEMP "virtualenv-smoke-$PID"
         & $python -m virtualenv $venv
         if ($LASTEXITCODE -ne 0) { throw 'Actual virtualenv failed to create environment' }
-        & (Join-Path $venv 'Scripts\python.exe') -c 'import sys; assert sys.prefix != sys.base_prefix; print("VENV_OK")'
+        & (Join-Path $venv 'Scripts\python.exe') -c 'import sys; assert sys.prefix != sys.base_prefix; print(12345)'
         if ($LASTEXITCODE -ne 0) { throw 'Created environment failed to execute Python' }
     } else {
         $distribution = 'volatility3'
@@ -44,7 +44,7 @@ if ($entry.kind -in 'virtualenv','volatility') {
         $help = & $shim --help 2>&1 | Out-String
         Write-Host $help
         if ($LASTEXITCODE -ne 0 -or $help -notmatch '(?i)windows\.info') { throw 'Volatility runtime plugin discovery failed' }
-        & $python -c 'from volatility3.framework import contexts; contexts.Context(); print("VOL_CONTEXT_OK")'
+        & $python -c 'from volatility3.framework import contexts; contexts.Context(); print(12345)'
         if ($LASTEXITCODE -ne 0) { throw 'Volatility framework failed to initialize' }
     }
     $actual = & $python -c "from importlib.metadata import version; print(version('$distribution'))"

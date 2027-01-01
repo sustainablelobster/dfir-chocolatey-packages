@@ -72,10 +72,6 @@
     "exe": "rla.exe",
     "gui": false
   },
-  "sbecmd": {
-    "exe": "SBECmd.exe",
-    "gui": false
-  },
   "sdbexplorer": {
     "exe": "SDBExplorer.exe",
     "gui": true

@@ -5,7 +5,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$entry = @(Get-Content (Join-Path $PSScriptRoot 'published-catalog.json') -Raw | ConvertFrom-Json | Where-Object package -eq $Package)
+$catalog = Get-Content (Join-Path $PSScriptRoot 'published-catalog.json') -Raw | ConvertFrom-Json
+$entry = @($catalog | Where-Object { $_.package -eq $Package })
 if ($entry.Count -ne 1 -or $entry[0].version -ne $Version) { throw 'Unexpected audit package/version' }
 $entry = $entry[0]
 $work = Join-Path $env:RUNNER_TEMP "audit-$Package"

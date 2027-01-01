@@ -1,0 +1,36 @@
+name: Published package runtime audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/published-package-audit.yml'
+      - '_audit/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.catalog.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: catalog
+        run: echo "matrix=$(jq -c '{include: .}' _audit/published-catalog.json)" >> "$GITHUB_OUTPUT"
+  audit:
+    needs: plan
+    name: ${{ matrix.package }} ${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install from public feed, exercise, remove
+        shell: powershell
+        run: .\_audit\Test-PublishedPackage.ps1 -Package '${{ matrix.package }}' -Version '${{ matrix.version }}'

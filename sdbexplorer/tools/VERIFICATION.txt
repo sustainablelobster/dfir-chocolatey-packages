@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/SDBExplorer.zip
+    URL: https://download.ericzimmermanstools.com/net/SDBExplorer.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: C3CA7453F659BB0981BF2A573672B74BFFFEE5985E752CEC35BDA3ABC20080DE
+    SHA256: 6A3D57D4EC48838E6C627C0DAFDD38C69BEF68493ADECDB8E4D15F92C2DD64C5

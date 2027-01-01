@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/RBCmd.zip
+    URL: https://download.ericzimmermanstools.com/net/RBCmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: E2B5C6BA8929A8731D861577C796763730E303EC2D4DD8D294EE0DE8D5CEB541
+    SHA256: 27104003934B9E64F6D659F69E5C2DB7ED3DF95FF2FDB8F583BE1607869CDE8E

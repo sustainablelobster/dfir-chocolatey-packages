@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/iisGeolocate.zip
+    URL: https://download.ericzimmermanstools.com/net/iisGeolocate.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 3F60C0A2AB391D65924E539F0A77B9377AFE06D906E2DB01DFDE43A60149411D
+    SHA256: E5A27B077FB978C6359A71D25B665971392A5F601E6B0E871B159A8678A97211

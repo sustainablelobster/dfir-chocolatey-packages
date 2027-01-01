@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/RegistryExplorer.zip
+    URL: https://download.ericzimmermanstools.com/net/RegistryExplorer.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 7CBD0994C0329B24A95CB7E66354D959F0E3FBF5EE9811B63A7D3D898BE4F4F2
+    SHA256: 9F0BC36EFAD98214CE1BE8B33884637223B2473BA7928A8007A995E2B77838A1

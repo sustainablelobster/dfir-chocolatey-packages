@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/bstrings.zip
+    URL: https://download.ericzimmermanstools.com/net/bstrings.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 0630D2B3A527F285C8407ECE8DEDDCDDFE92531A25E16C2D5FFD2D60FB90D8C6
+    SHA256: 4DCF3B272CA6492AADF901B895AE33320009A53B7F80571A2D524678061E44C0

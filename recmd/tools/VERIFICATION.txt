@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/RECmd.zip
+    URL: https://download.ericzimmermanstools.com/net/RECmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 6F97CEE65DE76C2C96F72BAF78592B346C657DE13D3C2390BFDA1B4582F0E540
+    SHA256: 49E2112EB38F1E6F6C294805BD235EB709D185A20A49E0D15B32C2CC1FDE137D

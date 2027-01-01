@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/SQLECmd.zip
+    URL: https://download.ericzimmermanstools.com/net/SQLECmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 3473B71083E704C2448DBDFC81988B59543C37A7CAB6865A6AEABA4696721E94
+    SHA256: 2636E8DE38BB12A98C1BBC24AF20F62DA42616E43F517E944BD5B6AE52DB7F31

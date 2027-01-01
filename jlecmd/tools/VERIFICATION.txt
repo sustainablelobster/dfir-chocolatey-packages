@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/JLECmd.zip
+    URL: https://download.ericzimmermanstools.com/net/JLECmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 7DBE56D7AA53CC3A129AA928B10A6083D7D47158B3F226FCDDBBE695C578113B
+    SHA256: C161975655AA41C4D8347BD07C93EC5F7F83CECAD1AAEF9BA2D3430107CB7000

@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/JumpListExplorer.zip
+    URL: https://download.ericzimmermanstools.com/net/JumpListExplorer.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 68C06CD82E71C004F1982F337C20C022B522FBE64CF1F00F76473F10B235F7CB
+    SHA256: 42231E87EE0CDC686F790BF83F07AB5A0693E1CAF78FAC4AB4FCBA3328B1202E

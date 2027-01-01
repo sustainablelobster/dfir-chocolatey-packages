@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/hasher.zip
+    URL: https://download.ericzimmermanstools.com/net/hasher.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: A8A343013D6ED5B6988EBCE1B3A561DF51AB5928BC3A0F489A7E175F8F6F89D4
+    SHA256: 3E344BB74E711E1D8DCCADD2F6937074197D8B485063CC410915CAB2A047AFEE

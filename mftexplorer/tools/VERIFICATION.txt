@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/MFTExplorer.zip
+    URL: https://download.ericzimmermanstools.com/net/MFTExplorer.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 6266F057B3B8243931FF6533B0D72885F3D53976C44F2DB531372117CA54ADE9
+    SHA256: F9D0C0D277CB6E4A37F00C28B29F53975D9987BBB9925506DF73BB8C886D0E1F

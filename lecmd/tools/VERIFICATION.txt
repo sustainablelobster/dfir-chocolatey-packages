@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/LECmd.zip
+    URL: https://download.ericzimmermanstools.com/net/LECmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: B81BC0633E725337E41ABD71AD6E92ADEB863A6CB70F9F87013301E844BCE85A
+    SHA256: E36C455765BB3DC0E692DD31D09314032B620C901FE77B559C38CD33D0CE1EC6

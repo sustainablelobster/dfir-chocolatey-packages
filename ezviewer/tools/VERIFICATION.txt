@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/EZViewer.zip
+    URL: https://download.ericzimmermanstools.com/net/EZViewer.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: EBE7074F907BE1A74F995530248332D03FD35BAB648F1204A59ADC1BDF126E9E
+    SHA256: 740760F13EFEC4548CEE5F00C79B629B64FFAECEAE998F80C31F09B6EEAC1CA5

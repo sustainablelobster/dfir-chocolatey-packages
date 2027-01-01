@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/SumECmd.zip
+    URL: https://download.ericzimmermanstools.com/net/SumECmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 15C6AAFC9084854824C8703CBF7AEC74B49EB7CD84B82407BF4D90E2BA6BDDF2
+    SHA256: 6BABB3C331BAEBB28245A2A31EE8E7558DF0B3484F1063DEB6A20ACF1354AE80

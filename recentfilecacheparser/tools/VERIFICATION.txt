@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/RecentFileCacheParser.zip
+    URL: https://download.ericzimmermanstools.com/net/RecentFileCacheParser.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 906D50CC749D306D5A081F5330F14D52114192947FB4025C8E7BBE81BF250B16
+    SHA256: 2236EBE7923CB0CDB2CCF81CD8C07AFDCD8B276D730A8B41BF2B098FE4095DD1

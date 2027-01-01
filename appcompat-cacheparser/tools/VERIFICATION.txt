@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/AppCompatCacheParser.zip
+    URL: https://download.ericzimmermanstools.com/net/AppCompatCacheParser.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 4FCBC5A63586DCEB640938413031FAC00B728DE0D4DE9EEA5B3A37A4929861C5
+    SHA256: 161E7AC8710954FE3B4B0C2181603F100825C0DFEDCBAB48BD0296F07ED1072F

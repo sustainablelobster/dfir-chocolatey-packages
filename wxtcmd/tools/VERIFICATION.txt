@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/WxTCmd.zip
+    URL: https://download.ericzimmermanstools.com/net/WxTCmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 7BB114864BFD7A921BDB15576C8237AB667170D3595B869F8CA415EE716811CC
+    SHA256: D63BA20564A62EACED189B44CB27C021271B1E96FCC087D1A5404E9FFB835079

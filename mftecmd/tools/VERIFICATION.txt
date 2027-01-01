@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/MFTECmd.zip
+    URL: https://download.ericzimmermanstools.com/net/MFTECmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: BA0EBAAC4365915C86EC65042C93FB4093E63E857624119FD177C5048CB4C027
+    SHA256: 3F732F6F1F6FE46935AC9A7211C417DEF58268C0CA9B916B17B83F61D96EE4A3

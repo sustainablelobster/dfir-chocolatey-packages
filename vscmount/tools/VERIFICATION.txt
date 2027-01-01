@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/VSCMount.zip
+    URL: https://download.ericzimmermanstools.com/net/VSCMount.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 1FB59FA2B98053D65CB5B838154BEE6781CDC21E9BAC5FB03D6D9DDE91FC0B22
+    SHA256: 0B87ABC9FA28B05A6F6F8BA91167768F16C20D973F53ADB6EA4B0033D6E6AB78

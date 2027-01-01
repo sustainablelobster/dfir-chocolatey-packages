@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/PECmd.zip
+    URL: https://download.ericzimmermanstools.com/net/PECmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 5EC42D4E6F24843BD730311F320F9B922547486BE2A16A76E8F693891C3345CA
+    SHA256: 85D1D54CE2668A58FCC7B41B62BFA156845C887F7ADA3D52241FC89421750A91

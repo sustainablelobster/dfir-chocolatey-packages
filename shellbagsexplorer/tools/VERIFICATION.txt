@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/ShellBagsExplorer.zip
+    URL: https://download.ericzimmermanstools.com/net/ShellBagsExplorer.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 56A5ADBCB7649CA4B3F8740EA285FE814AEA4CC8F185EAFBF6A0051ECE9B09CE
+    SHA256: 2353723653289312BA91D312D1854C3013CE0D74EEE5892554536828E7016A4B

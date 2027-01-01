@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/AmcacheParser.zip
+    URL: https://download.ericzimmermanstools.com/net/AmcacheParser.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: D40D1E7863159DBD9AA3AE826D919EDC490CA33DF84BDE57E86DA848A583AF03
+    SHA256: B833220EF63F695E4A5A14292AC80B869CE7BF24A81D15DF2A5AABEFEA95CAF7

@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/TimelineExplorer.zip
+    URL: https://download.ericzimmermanstools.com/net/TimelineExplorer.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 4B6FC408599353316637CE7C547A9AC117EFB3162823E12CABD283F0E88A95C2
+    SHA256: CED4E155E1A48CE91290749DB213338FC08A0DCBE49C18644FACCA11EFEB5878

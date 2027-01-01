@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://download.ericzimmermanstools.com/net9/SrumECmd.zip
+    URL: https://download.ericzimmermanstools.com/net/SrumECmd.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 4D7035100F771A7EF5D75AC30E7EDB70761976F2C92476213D19ABB50D4C8489
+    SHA256: 95F506EEED49F32B3C4E0F00DD5BAF442920E76AC4F474DD9FC3105EFA77E5E5

@@ -3,7 +3,7 @@ Verification is intended to assist the Chocolatey moderators and community
 in verifying that this package's contents are trustworthy.
 
 Download zip package:
-    URL: https://github.com/abrignoni/ALEAPP/releases/download/v2026.2.0/aleappGUI-v2026.2.0-Windows_x64.zip
+    URL: https://github.com/abrignoni/ALEAPP/releases/download/v2026.5.3/ALEAPP-2026.5.3-windows-x64-portable.zip
 
 Compare the SHA256 hash of the downloaded zip package with that of the embedded zip package:
-    SHA256: 1A8D5F5B37E5B497936D4B434C597989690645A1B31C38045C9A73479DDF8A9E
+    SHA256: DE690412C664302B2CE892A1115114349E80ADF8FB0C181FACAB4016CFC506B6

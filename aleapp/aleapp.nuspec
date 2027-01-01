@@ -3,7 +3,7 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>aleapp</id>
-    <version>2026.2.0</version>
+    <version>2026.5.3</version>
     <packageSourceUrl>https://github.com/sustainablelobster/dfir-chocolatey-packages/tree/master/aleapp</packageSourceUrl>
     <owners>sustainablelobster</owners>
     <title>ALEAPP</title>
@@ -27,9 +27,6 @@ This software is packaged using [PyInstaller](https://pyinstaller.org/en/stable/
 a tool for bundling Python applications into a single executable. Apps packaged
 in this manner are often incorrectly flagged as malware. PyInstaller's core
 developer explains the issue here: https://github.com/pyinstaller/pyinstaller/issues/6754#issuecomment-1100821249
-
-
-Starting with upstream 2026.5.x, ALEAPP contains both the command-line and graphical interfaces in one program. Launch with no arguments to open the GUI.
 ]]></description>
     <releaseNotes>https://github.com/abrignoni/ALEAPP/releases/latest</releaseNotes>
   </metadata>

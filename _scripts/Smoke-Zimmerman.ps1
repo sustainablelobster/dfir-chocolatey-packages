@@ -88,19 +88,34 @@ if ($entry.gui) {
 }
 
 function Invoke-Tool([string[]]$Arguments, [string]$Expected) {
-    $stdout = Join-Path $work 'stdout.txt'
-    $stderr = Join-Path $work 'stderr.txt'
-    $run = Start-Process -FilePath $shim -ArgumentList $Arguments -WorkingDirectory $exe.DirectoryName -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
-    if (-not $run.WaitForExit(30000)) {
-        Stop-Process -Id $run.Id -Force
-        throw "Tool timed out: $($entry.exe) $($Arguments -join ' ')"
+    $start = New-Object System.Diagnostics.ProcessStartInfo
+    $start.FileName = $shim
+    $start.Arguments = $Arguments -join ' '
+    $start.WorkingDirectory = $exe.DirectoryName
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $run = New-Object System.Diagnostics.Process
+    $run.StartInfo = $start
+    try {
+        if (-not $run.Start()) { throw "Could not start $($entry.exe)" }
+        $stdout = $run.StandardOutput.ReadToEndAsync()
+        $stderr = $run.StandardError.ReadToEndAsync()
+        if (-not $run.WaitForExit(30000)) {
+            $run.Kill()
+            throw "Tool timed out: $($entry.exe) $($Arguments -join ' ')"
+        }
+        $run.WaitForExit()
+        $code = $run.ExitCode
+        $txt = $stdout.GetAwaiter().GetResult() + [Environment]::NewLine + $stderr.GetAwaiter().GetResult()
+        Write-Host $txt
+        if ($code -ne 0 -or $txt -match '(?i)you must install or update .NET|framework.*not found|could not load file or assembly|unhandled exception|failed to load') {
+            throw "Runtime launch failed: $($entry.exe), exit $code"
+        }
+        if ($txt -notmatch $Expected) { throw "Unexpected runtime output from $($entry.exe)" }
+    } finally {
+        $run.Dispose()
     }
-    $txt = ((Get-Content -LiteralPath $stdout -Raw) + '\n' + (Get-Content -LiteralPath $stderr -Raw))
-    Write-Host $txt
-    if ($run.ExitCode -ne 0 -or $txt -match '(?i)you must install or update .NET|framework.*not found|could not load file or assembly|unhandled exception|failed to load') {
-        throw "Runtime launch failed: $($entry.exe), exit $($run.ExitCode)"
-    }
-    if ($txt -notmatch $Expected) { throw "Unexpected runtime output from $($entry.exe)" }
 }
 
 Invoke-Tool @('--help') '(?i)usage|options|examples|show help'

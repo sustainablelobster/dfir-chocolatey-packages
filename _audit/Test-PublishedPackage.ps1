@@ -108,13 +108,40 @@ function Assert-DeclaredRuntime($Exe) {
     }
 }
 function Get-Python {
-    Refresh-AuditPath
-    $py = Get-Command python.exe -ErrorAction Stop
-    if ($py.Source -match '(?i)hostedtoolcache|Miniconda|Anaconda|WindowsApps') { throw "Unexpected Python source: $($py.Source)" }
-    if (-not (Get-InstalledVersion 'python3') -and -not (Get-InstalledVersion 'python')) { throw 'Chocolatey Python dependency not installed' }
-    Write-Host "Using installed Python $($py.Source)"
-    return $py.Source
+    # Chocolatey's Python installer can reuse an identical hosted-runner Python;
+    # verify the registered dependency and its exact interpreter, not the Store alias.
+    $version = Get-InstalledVersion 'python3'
+    if (-not $version) { $version = Get-InstalledVersion 'python' }
+    if (-not $version) { throw 'Chocolatey Python dependency not installed' }
+    $v = [version]$version
+    $tag = "$($v.Major).$($v.Minor)"
+    $keys = @("HKLM:\SOFTWARE\Python\PythonCore\$tag\InstallPath",
+              "HKCU:\SOFTWARE\Python\PythonCore\$tag\InstallPath",
+              "HKLM:\SOFTWARE\WOW6432Node\Python\PythonCore\$tag\InstallPath")
+    foreach ($key in $keys) {
+        if (-not (Test-Path $key)) { continue }
+        $reg = Get-Item -LiteralPath $key
+        $candidate = $reg.GetValue('ExecutablePath')
+        if (-not $candidate -and $reg.GetValue('')) { $candidate = Join-Path ($reg.GetValue('')) 'python.exe' }
+        if (-not $candidate -or -not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+        $actual = & $candidate -c 'import platform; print(platform.python_version())'
+        if ($LASTEXITCODE -ne 0 -or [version]$actual -ne $v) { continue }
+        Write-Host "Chocolatey Python $version registered interpreter: $candidate"
+        return $candidate
+    }
+    throw "Registered Chocolatey Python $version has no working interpreter"
 }
+function Assert-PythonRequirement($Python,[string]$Distribution) {
+    $r = & $Python -c "from importlib.metadata import metadata; print(metadata('$Distribution')['Requires-Python'])"
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot read upstream Python dependency metadata' }
+    $meta = ([xml](Get-Content (Join-Path $pkgDir "$Package.nuspec") -Raw)).package.metadata
+    $d = @($meta.dependencies.dependency | Where-Object id -eq 'python3')
+    if ($r -notmatch '^>=(\d+\.\d+(?:\.\d+)?)$' -or $d.Count -ne 1) { throw "Review Python requirement $r / nuspec $($d.version)" }
+    if ([version]$d[0].version -lt [version]$Matches[1]) {
+        throw "Package declares Python $($d[0].version) but $Distribution requires $r"
+    }
+}
+
 if (Get-InstalledVersion) { throw 'Target already installed; not a clean baseline' }
 Refresh-AuditPath
 $preexisting = @()
@@ -208,6 +235,8 @@ try {
             $vpy = Join-Path $venv 'Scripts\python.exe'
             $probe = Invoke-Checked $vpy '-c "import sys; assert sys.prefix != sys.base_prefix; print(12345)"'
             if ($probe -notmatch '12345') { throw 'Real virtualenv interpreter failed' }
+            Write-Host 'Virtualenv actually created and executed a Python environment'
+            Assert-PythonRequirement $py 'virtualenv'
         }
         'vol' {
             $null = Get-Python
@@ -216,6 +245,8 @@ try {
             $vpy = Join-Path $toolsDir 'vol3_virtualenv\Scripts\python.exe'
             $out = Invoke-Checked $vpy '-c "from importlib.metadata import version; from volatility3.framework import contexts; print(version(''volatility3'')); contexts.Context()"' 60
             if ($out -notmatch [regex]::Escape($Version)) { throw 'Volatility version mismatch' }
+            Write-Host 'Volatility CLI and framework context executed successfully'
+            Assert-PythonRequirement $vpy 'volatility3'
         }
         'meta' {
             $meta = ([xml](Get-Content (Join-Path $pkgDir "$Package.nuspec") -Raw)).package.metadata

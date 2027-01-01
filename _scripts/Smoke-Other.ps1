@@ -11,6 +11,54 @@ $entry = $catalog.PSObject.Properties[$Package].Value
 if (-not $entry) { throw "No runtime smoke-test configuration for $Package" }
 $packageDir = Join-Path (Join-Path $env:ChocolateyInstall 'lib') $Package
 $toolDir = Join-Path $packageDir 'tools'
+if ($entry.kind -in 'virtualenv','volatility') {
+    $shim = Join-Path $env:ChocolateyInstall 'bin\vol.exe'
+    if ($Uninstall) {
+        if ($entry.kind -eq 'volatility') {
+            if (Test-Path $shim) { throw 'Volatility shim survived uninstall' }
+            if (Test-Path $toolDir) { if (Get-ChildItem $toolDir -Recurse -Filter 'vol.exe') { throw 'Volatility executable survived uninstall' } }
+        } else {
+            $python = $env:DFIR_TEST_VIRTUALENV_PYTHON
+            if (-not $python) { throw 'Missing exact Python from runtime test' }
+            & $python -c 'import importlib.util, sys; sys.exit(1 if importlib.util.find_spec("virtualenv") else 0)'
+            if ($LASTEXITCODE -ne 0) { throw 'virtualenv still importable after uninstall' }
+        }
+        return
+    }
+    $install = Get-Content (Join-Path $toolDir 'chocolateyinstall.ps1') -Raw
+    if ($install -notmatch "(?m)^\x24SoftwareVersion\s*=\s*'([\d.]+)'") { throw 'Cannot identify packaged upstream Python distribution version' }
+    $version = $Matches[1]
+    if ($entry.kind -eq 'virtualenv') {
+        $distribution = 'virtualenv'
+        $python = (Get-Content (Join-Path $toolDir 'installed-python.txt') -Raw).Trim()
+        $env:DFIR_TEST_VIRTUALENV_PYTHON = $python
+        $venv = Join-Path $env:RUNNER_TEMP "virtualenv-smoke-$PID"
+        & $python -m virtualenv $venv
+        if ($LASTEXITCODE -ne 0) { throw 'Actual virtualenv failed to create environment' }
+        & (Join-Path $venv 'Scripts\python.exe') -c 'import sys; assert sys.prefix != sys.base_prefix; print("VENV_OK")'
+        if ($LASTEXITCODE -ne 0) { throw 'Created environment failed to execute Python' }
+    } else {
+        $distribution = 'volatility3'
+        $python = Join-Path $toolDir 'vol3_virtualenv\Scripts\python.exe'
+        if (-not (Test-Path $shim)) { throw 'Volatility shim missing' }
+        $help = & $shim --help 2>&1 | Out-String
+        Write-Host $help
+        if ($LASTEXITCODE -ne 0 -or $help -notmatch '(?i)windows\.info') { throw 'Volatility runtime plugin discovery failed' }
+        & $python -c 'from volatility3.framework import contexts; contexts.Context(); print("VOL_CONTEXT_OK")'
+        if ($LASTEXITCODE -ne 0) { throw 'Volatility framework failed to initialize' }
+    }
+    $actual = & $python -c "from importlib.metadata import version; print(version('$distribution'))"
+    if ($LASTEXITCODE -ne 0 -or $actual -ne $version) { throw 'Installed distribution version mismatch' }
+    $requires = & $python -c "from importlib.metadata import metadata; print(metadata('$distribution')['Requires-Python'])"
+    if ($LASTEXITCODE -ne 0 -or $requires -notmatch '^>=(\d+\.\d+(?:\.\d+)?)$') { throw 'Cannot verify minimum Python requirement' }
+    $required = [version]$Matches[1]
+    $meta = ([xml](Get-Content (Join-Path $packageDir "$Package.nuspec") -Raw)).package.metadata
+    $dep = @($meta.dependencies.dependency | Where-Object id -eq 'python3')
+    if ($dep.Count -ne 1 -or [version]$dep[0].version -lt $required) { throw "Undeclared Python requirement $requires" }
+    Write-Host "Python runtime smoke passed: $distribution $actual, requires $requires"
+    return
+}
+
 $shim = Join-Path $env:ChocolateyInstall "bin\$($entry.exe)"
 
 if ($Uninstall) {

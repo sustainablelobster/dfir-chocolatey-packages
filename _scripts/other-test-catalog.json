@@ -1,4 +1,21 @@
 {
-  "arsenalimagemounter": { "exe": "ArsenalImageMounter.exe", "gui": true, "fixedVersion": "3.13.368.20270101" },
-  "hibernation-recon": { "exe": "HibernationRecon.exe", "gui": true, "fixedVersion": "1.2.3.97" }
+  "arsenalimagemounter": {
+    "exe": "ArsenalImageMounter.exe",
+    "gui": true,
+    "fixedVersion": "3.13.368.20270101"
+  },
+  "hibernation-recon": {
+    "exe": "HibernationRecon.exe",
+    "gui": true,
+    "fixedVersion": "1.2.3.97"
+  },
+  "python3-virtualenv": {
+    "kind": "virtualenv",
+    "fixedVersion": "21.19.0.20270101"
+  },
+  "volatility3": {
+    "kind": "volatility",
+    "exe": "vol.exe",
+    "fixedVersion": "2.28.2.20270101"
+  }
 }

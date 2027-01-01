@@ -38,8 +38,7 @@ more details.
 ]]></description>
     <releaseNotes>https://github.com/volatilityfoundation/volatility3/releases</releaseNotes>
     <dependencies>
-      <dependency id="python3" version="3.7.3" />
-      <dependency id="python3-virtualenv" version="20.17.1" />
+      <dependency id="python3" version="3.8.0" />
     </dependencies>
   </metadata>
   <files>

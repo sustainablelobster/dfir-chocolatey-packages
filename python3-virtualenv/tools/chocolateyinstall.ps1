@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $SoftwareVersion = '21.19.0'
 $MinimumPython = '3.10'
 . (Join-Path $PSScriptRoot 'Resolve-Python.ps1')

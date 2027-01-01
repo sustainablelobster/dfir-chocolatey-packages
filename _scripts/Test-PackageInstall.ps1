@@ -36,7 +36,7 @@ function Get-InstalledVersion {
 }
 
 function Get-NuspecVersion {
-    return [string]([xml](Get-Content -LiteralPath $nuspec -Raw)).package.metadata.version
+    return [string](([xml](Get-Content -LiteralPath $nuspec -Raw)).package.metadata.version)
 }
 
 if (Get-InstalledVersion) { throw "$Package is already installed; use a fresh test runner" }
@@ -99,4 +99,5 @@ if ($installedHash -ne $candidateHash) {
 & $smoke
 Invoke-Choco uninstall $Package --yes --no-progress
 if (Get-InstalledVersion) { throw "$Package is still installed after uninstall" }
+& $smoke -Uninstall
 Write-Host "PASS: $Mode installation, exact archive verification, smoke test and uninstall"

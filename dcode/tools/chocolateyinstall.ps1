@@ -1,7 +1,7 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $SoftwareVersion = '5.7.26188.46'
 $DownloadUrl = 'https://www.digital-detective.net/download/download.php?downcode=ae2znu5994j1lforlh03'
-$Sha256 = 'be3383c8c37af8a8e2978011009d8bb3041c294eeda0ec8424341c8cec2e064f'
+$Sha256 = 'BE3383C8C37AF8A8E2978011009D8BB3041C294EEDA0EC8424341C8CEC2E064F'
 if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'Package is missing its verified download checksum' }
 if ($DownloadUrl -notmatch '^https://www\.digital-detective\.net/download/download\.php\?downcode=[a-zA-Z0-9]+$') { throw 'Unexpected vendor download URL' }
 

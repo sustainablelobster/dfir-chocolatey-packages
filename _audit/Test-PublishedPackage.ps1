@@ -250,15 +250,36 @@ try {
         }
         'meta' {
             $meta = ([xml](Get-Content (Join-Path $pkgDir "$Package.nuspec") -Raw)).package.metadata
-            foreach ($dep in $meta.dependencies.dependency) {
-                if (-not (Get-InstalledVersion $dep.id)) { throw "Meta-package dependency absent: $($dep.id)" }
+            $deps = @($meta.dependencies.dependency)
+            if ($deps.Count -eq 0) { throw 'Meta-package contains no declared dependencies' }
+            foreach ($dep in $deps) {
+                $depVersion = Get-InstalledVersion $dep.id
+                if (-not $depVersion) { throw "Meta-package dependency absent: $($dep.id)" }
+                Write-Host "Dependency installed: $($dep.id) $depVersion (requires $($dep.version))"
+                if ($dep.id -eq 'sbecmd') {
+                    if ([version]$depVersion -lt [version]'2027.1.1') {
+                        throw "Meta-package selected obsolete SBECmd $depVersion; expected approved 2027.1.1 or newer"
+                    }
+                    # Validate the actual dependency archive against the approved public feed.
+                    $sbArchive = Join-Path $env:ChocolateyInstall 'lib\sbecmd\sbecmd.nupkg'
+                    $sbPublic = Join-Path $work "sbecmd.$depVersion.nupkg"
+                    Invoke-WebRequest -UseBasicParsing -Uri "$($community)package/sbecmd/$depVersion" -OutFile $sbPublic
+                    $sbHash = (Get-FileHash -LiteralPath $sbPublic -Algorithm SHA256).Hash
+                    if (-not (Test-Path -LiteralPath $sbArchive) -or (Get-FileHash -LiteralPath $sbArchive -Algorithm SHA256).Hash -ne $sbHash) {
+                        throw 'Installed SBECmd archive differs from public feed'
+                    }
+                    Write-Host "SBECmd replacement $depVersion verified against exact public archive SHA256 $sbHash"
+                }
             }
+            if ($deps.id -notcontains 'sbecmd') { throw 'SBECmd dependency missing from meta-package' }
+            Write-Host "All $($deps.Count) declared dependencies installed"
             # Actual tools, not only meta-package registration.
             foreach ($tool in 'AmcacheParser.exe','LECmd.exe','EvtxECmd.exe','SBECmd.exe') {
                 $s = Join-Path $binDir $tool
                 if (-not (Test-Path -LiteralPath $s)) { throw "Missing dependency shim $tool" }
                 $out = Invoke-Checked $s '--help' 60
                 if ($out -notmatch '(?i)usage|options|help') { throw "Dependency $tool did not execute" }
+                Write-Host "Dependency runtime PASS: $tool"
             }
         }
         default { throw "Unsupported audit kind $($entry.kind)" }

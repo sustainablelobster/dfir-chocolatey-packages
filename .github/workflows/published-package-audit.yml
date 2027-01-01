@@ -17,7 +17,8 @@ jobs:
         with:
           persist-credentials: false
       - id: catalog
-        run: echo "matrix=$(jq -c '{include: .}' _audit/published-catalog.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "matrix=$(jq -c '{include: .}' _audit/published-catalog.json)" >> "$GITHUB_OUTPUT"
   audit:
     needs: plan
     name: ${{ matrix.package }} ${{ matrix.version }}

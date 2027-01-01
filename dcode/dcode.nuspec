@@ -11,6 +11,7 @@
     <projectUrl>https://www.digital-detective.net/dcode/</projectUrl>
     <iconUrl>https://rawcdn.githack.com/sustainablelobster/dfir-chocolatey-packages/refs/heads/master/dcode/icon.png</iconUrl>
     <copyright>2001 - 2022 Digital Detective Group Ltd.</copyright>
+    <releaseNotes>Package-only revision for upstream DCode 5.7.26188.46. Repairs the empty checksum responsible for the previous rejected packaging submission; vendor-published installer and archive SHA-256 are verified. See https://github.com/sustainablelobster/dfir-chocolatey-packages/pull/9.</releaseNotes>
     <tags>dcode timestamp decode forensics dfir</tags>
     <summary>A forensic utility for converting data found on desktop and mobile devices into human-readable timestamps.</summary>
     <description><![CDATA[DCode™ is a FREE forensic utility for converting data found on desktop and mobile devices into human-readable timestamps. It is the most comprehensive tool available for decoding timestamps and is a must-have utility for your tool box.

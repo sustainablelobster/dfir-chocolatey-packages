@@ -2,7 +2,14 @@ $ErrorActionPreference = 'Stop'
 Import-Module -Name 'au'
 
 function global:au_SearchReplace {
+    $releaseNotes = "Installs upstream DCode $($Latest.SoftwareVersion), with vendor-published installer SHA-256 and archive SHA-256 verification."
+    if ($Latest.SoftwareVersion -eq '5.7.26188.46') {
+        $releaseNotes += ' Package-only revision: repairs the empty checksum that caused the previous 5.7.26188.46 package to be rejected. The software itself is unchanged. See https://github.com/sustainablelobster/dfir-chocolatey-packages/pull/9.'
+    }
     @{
+        '.\dcode.nuspec' = @{
+            '(?i)<releaseNotes>.*?</releaseNotes>' = "<releaseNotes>$releaseNotes</releaseNotes>"
+        }
         '.\tools\chocolateyinstall.ps1' = @{
             '(?m)^(\$SoftwareVersion\s*=).*' = "`$1 '$($Latest.SoftwareVersion)'"
             '(?m)^(\$DownloadUrl\s*=).*' = "`$1 '$($Latest.URL32)'"
@@ -17,8 +24,25 @@ function global:au_GetLatest {
     $urls = @($page.Links.href | Where-Object { $_ -match '^https://www\.digital-detective\.net/download/download\.php\?downcode=[a-zA-Z0-9]+$' } | Select-Object -Unique)
     $hashes = @([regex]::Matches($page.Content, 'SHA256\s*:\s*([0-9a-fA-F]{64})') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
     if ($versions.Count -ne 1 -or $urls.Count -ne 1 -or $hashes.Count -ne 1) { throw 'Cannot unambiguously determine official DCode release, download and installer checksum' }
+    # Distinguish a package-only revision from the actual vendor build.
+    # The old 5.7.26188.46 submission was closed/rejected for its empty checksum.
+    # This corrected package is a new revision and undergoes ordinary moderation.
+    $vendorVersion = [version]$versions[0]
+    $previousPackage = [version](([xml](Get-Content '.\dcode.nuspec' -Raw)).package.metadata.version)
+    $script = Get-Content '.\tools\chocolateyinstall.ps1' -Raw
+    if ($script -notmatch "(?m)^\x24SoftwareVersion\s*=\s*'([\d.]+)'") { throw 'Cannot identify recorded software version' }
+    $recordedSoftware = [version]$Matches[1]
+    if ($vendorVersion -lt $recordedSoftware) { throw 'Vendor version moved backwards; review before packaging' }
+
+    $packageVersion = $vendorVersion
+    if ($vendorVersion -eq [version]'5.7.26188.46') {
+        $packageVersion = [version]'5.7.26188.47'
+    } elseif ($vendorVersion -gt $recordedSoftware -and $vendorVersion -le $previousPackage) {
+        # A later upstream build can collide with a package-only revision.
+        $packageVersion = [version]::new($previousPackage.Major, $previousPackage.Minor, $previousPackage.Build, ($previousPackage.Revision + 1))
+    }
     @{
-        Version = $versions[0]
+        Version = $packageVersion.ToString()
         SoftwareVersion = $versions[0]
         URL32 = $urls[0]
         InstallerSha256 = $hashes[0]

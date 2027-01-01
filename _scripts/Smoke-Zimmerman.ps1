@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $catalog = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'zimmerman-test-catalog.json') -Raw | ConvertFrom-Json
 $entry = $catalog.PSObject.Properties[$Package].Value
 if (-not $entry) { throw "No runtime smoke-test configuration for $Package" }
-$packageDir = Join-Path $env:ChocolateyInstall "lib$Package"
+$packageDir = Join-Path (Join-Path $env:ChocolateyInstall 'lib') $Package
 $toolDir = Join-Path $packageDir 'tools'
 $shim = Join-Path $env:ChocolateyInstall "bin\$($entry.exe)"
 

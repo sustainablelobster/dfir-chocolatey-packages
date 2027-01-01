@@ -11,34 +11,30 @@ function global:au_SearchReplace {
 }
 
 function global:au_GetLatest {
-    $SavedProgressPreference = $ProgressPreference
-    $ProgressPreference = 'SilentlyContinue'
-    $LatestReleasePage = Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/abrignoni/iLEAPP/releases/latest'
-    if ($LatestReleasePage.Content -notmatch 'https://github\.com/abrignoni/iLEAPP/releases/expanded_assets/v?(\d+(?:\.\d+){0,3})') {
-        throw "Unable to find assets page"
+    $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/abrignoni/iLEAPP/releases/latest' -Headers @{ 'User-Agent' = 'dfir-chocolatey-packages' }
+    if ($release.tag_name -notmatch '^v?(\d+(?:\.\d+){1,3})$') {
+        throw "Unexpected release tag: $($release.tag_name)"
     }
-
-    $AssetsUrl = $Matches[0]
-    $Version = $Matches[1]
-
-    $AssetsPage = Invoke-WebRequest -UseBasicParsing -Uri $AssetsUrl
-    $ProgressPreference = $SavedProgressPreference
-    $URL64 = $AssetsPage.Links.href | Where-Object { $_ -match 'ileapp[_-].*Windows_x64\.zip' }
-    if ($null -eq $URL64) {
-        throw "Unable to find zip URL"
+    $version = $Matches[1]
+    $pattern = '^iLEAPP-' + [regex]::Escape($version) + '-windows-x64-portable\.zip$'
+    $assets = @($release.assets | Where-Object { $_.name -match $pattern })
+    if ($assets.Count -ne 1) { throw "Expected exactly one Windows x64 portable release asset" }
+    $asset = $assets[0]
+    if ($asset.browser_download_url -notmatch '^https://github\.com/abrignoni/iLEAPP/releases/download/') {
+        throw 'Unexpected download origin'
     }
-    if ($URL64 -notmatch '^https://github\.com') {
-        $URL64 = 'https://github.com' + $URL64
-    }
-
+    if ($asset.digest -notmatch '^sha256:([0-9a-f]{64})$') { throw 'Release asset SHA256 digest is unavailable' }
     @{
-        Version = $Version
-        URL64 = $URL64
+        Version = $version
+        URL64 = $asset.browser_download_url
+        ExpectedSHA256 = $Matches[1]
     }
 }
-
 function global:au_BeforeUpdate {
     Get-RemoteFiles -NoSuffix -FilenameBase 'ileapp_Windows' -Purge
+    if ($Latest.Checksum64 -ne $Latest.ExpectedSHA256) {
+        throw 'Downloaded Windows ZIP does not match the upstream release digest'
+    }
 }
 
 Update-Package -ChecksumFor 'none'

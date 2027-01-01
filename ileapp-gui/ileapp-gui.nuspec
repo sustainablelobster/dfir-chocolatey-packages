@@ -32,6 +32,9 @@ Select parsing directly from a compressed .tar/.zip file, or a decompressed dire
 - ApplicationState.db support for app bundle ID to data container GUID correlation.   
 - User and computer names that the iOS device connected to. Function updated by Jack Farley (@JackFarley248, http://farleyforensics.com/).  
 etc...
+
+
+Starting with upstream 2026.5.x, iLEAPP contains both the command-line and graphical interfaces in one program. Launch with no arguments to open the GUI. This package retains the historical ileappGUI command so existing installations and scripts continue to work.
 ]]></description>
     <releaseNotes>https://github.com/abrignoni/iLEAPP/releases</releaseNotes>
   </metadata>

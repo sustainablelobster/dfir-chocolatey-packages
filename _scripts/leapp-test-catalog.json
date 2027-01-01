@@ -1,0 +1,6 @@
+{
+  "aleapp": { "exe": "aleapp.exe", "legacyGui": false },
+  "aleapp-gui": { "exe": "aleappGUI.exe", "legacyGui": true },
+  "ileapp": { "exe": "ileapp.exe", "legacyGui": false },
+  "ileapp-gui": { "exe": "ileappGUI.exe", "legacyGui": true }
+}

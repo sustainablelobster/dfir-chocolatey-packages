@@ -35,17 +35,32 @@ New-Item -ItemType Directory -Path $work | Out-Null
 # The unified portable build has a real CLI and GUI. Exercise both; the GUI
 # packages keep their historical alias for users who install both variants.
 if (-not $entry.legacyGui) {
-    $stdout = Join-Path $work 'stdout.txt'
-    $stderr = Join-Path $work 'stderr.txt'
-    $run = Start-Process -FilePath $shim -ArgumentList '--help' -WorkingDirectory $exe.DirectoryName -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
-    if (-not $run.WaitForExit(90000)) {
-        Stop-Process -Id $run.Id -Force
-        throw 'Command-line launch timed out'
-    }
-    $out = (Get-Content -LiteralPath $stdout -Raw) + (Get-Content -LiteralPath $stderr -Raw)
-    Write-Host $out
-    if ($run.ExitCode -ne 0 -or $out -notmatch '(?i)usage|options|optional arguments' -or $out -match '(?i)traceback|modulenotfounderror|failed to execute script') {
-        throw "CLI failed: $($run.ExitCode)"
+    $start = New-Object System.Diagnostics.ProcessStartInfo
+    $start.FileName = $shim
+    $start.Arguments = '--help'
+    $start.WorkingDirectory = $exe.DirectoryName
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $run = New-Object System.Diagnostics.Process
+    $run.StartInfo = $start
+    try {
+        if (-not $run.Start()) { throw 'Could not launch the CLI' }
+        $stdout = $run.StandardOutput.ReadToEndAsync()
+        $stderr = $run.StandardError.ReadToEndAsync()
+        if (-not $run.WaitForExit(90000)) {
+            $run.Kill()
+            throw 'Command-line launch timed out'
+        }
+        $run.WaitForExit()
+        $code = $run.ExitCode
+        $out = $stdout.GetAwaiter().GetResult() + [Environment]::NewLine + $stderr.GetAwaiter().GetResult()
+        Write-Host $out
+        if ($code -ne 0 -or $out -notmatch '(?i)usage|options|optional arguments' -or $out -match '(?i)traceback|modulenotfounderror|failed to execute script') {
+            throw "CLI failed: $code"
+        }
+    } finally {
+        $run.Dispose()
     }
 }
 # PyInstaller may launch a child process with the same executable name. Check

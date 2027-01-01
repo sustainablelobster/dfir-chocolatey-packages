@@ -103,5 +103,9 @@
   "wxtcmd": {
     "exe": "WxTCmd.exe",
     "gui": false
+  },
+  "sbecmd": {
+    "exe": "SBECmd.exe",
+    "gui": false
   }
 }

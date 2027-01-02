@@ -34,22 +34,44 @@ def read(path):
 def index():
     selected = set()
     releases = {}
+    planned = json.loads(ENV["PACKAGES"])
+    build_result = ENV["BUILD_RESULT"]
+    if build_result not in ("success", "failure", "skipped"):
+        raise ValueError("Unexpected build result")
+    reports = Path("reports")
+    # download-artifact extracts a single matching artifact directly into
+    # its destination, but multiple artifacts into named subdirectories.
+    # Treat both layouts identically and reject mixed/ambiguous reports.
+    flat = reports / "candidate.json"
+    nested = list(reports.glob("report-*/candidate.json"))
+    if flat.exists() and nested:
+        raise ValueError("Ambiguous report layout")
+    found = {}
+    for path in ([flat] if flat.exists() else nested):
+        data = read(path)
+        name = data["package"]
+        if (name not in planned or name in found
+                or (path != flat and path.parent.name != "report-" + name)):
+            raise ValueError("Unexpected or duplicate report")
+        found[name] = data
     report("Package | Result | SHA256\n---|---|---")
-    for name in json.loads(ENV["PACKAGES"]):
-        path = Path("reports", "report-" + name, "candidate.json")
-        if not path.exists():
+    missing = set(planned) - found.keys()
+    for name in planned:
+        if name not in found:
             report(f"{name} | build failed or report missing | -")
             continue
-        data = read(path)
-        if data["package"] != name:
-            raise ValueError("Unexpected report")
+        data = found[name]
         if data.get("unchanged"):
+            if ENV["MODE"] != "discover":
+                raise ValueError(f"Validation build for {name} did not produce a candidate")
             report(f"{name} | unchanged | -")
             continue
         selected.add(name)
         report(f"{name} | {data['version']} | `{data['sha256']}`")
         if ENV["MODE"] == "discover" or (ENV["MODE"] == "manual" and name == ENV["REQUESTED"]):
             releases[name] = data["sha256"]
+    if missing and build_result != "failure":
+        raise ValueError("Missing candidate reports after successful build: " + ", ".join(sorted(missing)))
     families = []
     for family in FAMILIES:
         pair = {family, family + "-gui"}

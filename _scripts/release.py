@@ -7,6 +7,8 @@ import re
 import subprocess
 import sys
 import tempfile
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -96,19 +98,63 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
+def normalize_version(value):
+    # NuGet normalizes two-component versions, leading zeroes and a zero
+    # fourth component. The feed's exact-version key uses that spelling.
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]+(?:[.][0-9]+){1,3}", value):
+        raise ValueError("Invalid numeric package version")
+    parts = [str(int(part)) for part in value.split(".")]
+    parts += ["0"] * (3 - len(parts))
+    if len(parts) == 4 and parts[-1] == "0":
+        parts.pop()
+    return ".".join(parts)
+
+
+def metadata_element(xml):
+    metadata, = ET.fromstring(xml).findall("{*}metadata")
+    return metadata
+
+
 def identity(xml):
-    metadata = ET.fromstring(xml).find("{*}metadata")
-    return metadata.findtext("{*}id"), metadata.findtext("{*}version")
+    metadata = metadata_element(xml)
+    return metadata.findtext("{*}id"), normalize_version(metadata.findtext("{*}version"))
 
 
-def verify(directory, name, expected):
+def metadata_signature(xml):
+    """Compare packed metadata, ignoring only NuGet's known normalizations."""
+    metadata = metadata_element(xml)
+
+    def node(element):
+        name = element.tag.rsplit("}", 1)[-1]
+        attrs = dict(element.attrib)
+        text = (element.text or "").strip()
+        if name == "version":
+            text = normalize_version(text)
+        elif name == "requireLicenseAcceptance":
+            text = text.lower()
+        elif name == "dependency" and re.fullmatch(r"[0-9]+(?:[.][0-9]+){1,3}", attrs.get("version", "")):
+            attrs["version"] = normalize_version(attrs["version"])
+        return name, tuple(sorted(attrs.items())), text, (element.tail or "").strip(), tuple(sorted(node(child) for child in element))
+
+    # NuGet inserts its default requireLicenseAcceptance=false if omitted.
+    if metadata.find("{*}requireLicenseAcceptance") is None:
+        ET.SubElement(metadata, "requireLicenseAcceptance").text = "false"
+    return node(metadata)
+
+
+def verify(directory, name, expected, *, allow_test_only=False):
     manifest = read(directory / "candidate.json")
     version = manifest["version"]
-    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", name) or not re.fullmatch(r"[0-9]+(?:[.][0-9]+){1,3}", version):
-        raise ValueError("Invalid package or version")
+    normalized = normalize_version(version)
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", name):
+        raise ValueError("Invalid package")
+    # An unchanged LEAPP companion is a real test artifact, never a release.
+    # The builder records the prior version when it forces a companion build.
+    test_only = (allow_test_only and name.removesuffix("-gui") in FAMILIES
+                 and manifest.get("previousVersion") == version)
     archive, = directory.glob("*.nupkg")
     if (manifest["package"] != name or manifest["sourceCommit"] != ENV["GITHUB_SHA"]
-            or manifest["archive"] != archive.name or manifest.get("unchanged")
+            or manifest["archive"] != archive.name or (manifest.get("unchanged") and not test_only)
             or manifest["sha256"] != expected or archive.is_symlink()):
         raise ValueError("Unexpected release manifest")
     with archive.open("rb") as stream:
@@ -116,20 +162,70 @@ def verify(directory, name, expected):
             raise ValueError("Candidate SHA256 mismatch")
     with zipfile.ZipFile(archive) as package:
         spec, = [p for p in package.namelist() if p.lower().endswith(".nuspec")]
-        if identity(package.read(spec)) != (name, version):
+        packed_spec = package.read(spec)
+        if identity(packed_spec) != (name, normalized):
             raise ValueError("Archive identity mismatch")
         for file in ("chocolateyinstall.ps1", "VERIFICATION.txt"):
             source = directory / "metadata" / file
-            if source.exists() and package.read("tools/" + file) != source.read_bytes():
+            packaged = "tools/" + file
+            if source.exists() != (packaged in package.namelist()):
+                raise ValueError(f"Missing source or archive entry for {file}")
+            if source.exists() and package.read(packaged) != source.read_bytes():
                 raise ValueError(f"Source mismatch for {file}")
-    if identity((directory / "metadata" / (name + ".nuspec")).read_bytes()) != (name, version):
+    source_spec = (directory / "metadata" / (name + ".nuspec")).read_bytes()
+    if identity(source_spec) != (name, normalized):
         raise ValueError("Metadata identity mismatch")
+    if metadata_signature(source_spec) != metadata_signature(packed_spec):
+        raise ValueError("Nuspec metadata differs from the tested archive")
     return archive, version
 
 
 def check_build():
     directory = Path(ENV["RUNNER_TEMP"], "candidate")
-    verify(directory, ENV["PACKAGE"], read(directory / "candidate.json")["sha256"])
+    verify(directory, ENV["PACKAGE"], read(directory / "candidate.json")["sha256"],
+           allow_test_only=True)
+
+
+def ensure_unpublished(name, version):
+    """Check both public version views before creating a recovery tag."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", name):
+        raise ValueError("Invalid package")
+    version = normalize_version(version)
+    url = ("https://community.chocolatey.org/api/v2/Packages"
+           f"(Id='{name}',Version='{version}')")
+    page = f"https://community.chocolatey.org/packages/{name}/{version}"
+    headers = {"User-Agent": "Chocolatey Command Line/2.5.1"}
+
+    def missing_feed(body):
+        try:
+            root = ET.fromstring(body)
+        except ET.ParseError:
+            return False
+        ns = "{http://schemas.microsoft.com/ado/2007/08/dataservices/metadata}"
+        return (root.tag == ns + "error"
+                and root.findtext(ns + "message") == "Resource not found for the segment 'Packages'.")
+
+    def missing_page(body):
+        # The Community Repository uses this error page for a genuinely
+        # absent version. A generic CDN/proxy 404 is not sufficient.
+        return b'id="error404Message"' in body and b"Error 404: Page Not Found." in body
+
+    for endpoint, accept, is_missing in ((url, "application/atom+xml", missing_feed),
+                                          (page, "text/html", missing_page)):
+        request = Request(endpoint, headers={**headers, "Accept": accept})
+        try:
+            with urlopen(request, timeout=30):
+                # A successful lookup means the version exists, even if
+                # rejected, unlisted or pending rather than approved.
+                raise RuntimeError(f"Chocolatey already has {name} {version}; do not resubmit")
+        except HTTPError as error:
+            # Only the repository's explicit not-found response counts.
+            if (error.code == 404 and error.geturl() == endpoint
+                    and is_missing(error.read(1024 * 1024))):
+                continue
+            raise RuntimeError(f"Chocolatey version preflight failed (HTTP {error.code})") from error
+    # Rejected versions can be absent from OData but still have a public
+    # version page. Require absence from both; otherwise fail closed.
 
 
 def upload(archive, key):
@@ -154,6 +250,7 @@ def publish_one(name, expected, directory, key):
         raise RuntimeError("Existing release or unresolved submission. Check tags before retrying")
     if git("ls-remote", "origin", "refs/heads/master").split()[0] != git("rev-parse", "HEAD"):
         raise RuntimeError("master advanced. Start a fresh run")
+    ensure_unpublished(name, version)
     # Only copy known package metadata. Never execute artifact code with credentials.
     for rel in (name + ".nuspec", "tools/VERIFICATION.txt", "tools/chocolateyinstall.ps1"):
         target = Path(name, rel)

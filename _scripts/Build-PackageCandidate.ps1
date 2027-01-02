@@ -46,7 +46,12 @@ try {
             # The companion may have changed. Build the current version for coexistence only.
             $global:au_Force = $true
             $global:au_Version = $previousVersion
-            & .\update.ps1 | Out-Host
+            $companionOutput = @(& .\update.ps1)
+            $companionOutput | Out-Host
+            $companion = @($companionOutput | Where-Object { $_ -and $_.PSObject.Properties['Updated'] })
+            if ($companion.Count -ne 1 -or $companion[0].Error -or -not $companion[0].Updated) {
+                throw "AU failed to build unchanged companion $Package"
+            }
             $testOnly = $true
         }
     } else {
@@ -58,6 +63,9 @@ try {
     $candidate = $packages[0]
     $version = [string](([xml](Get-Content -LiteralPath $nuspec -Raw)).package.metadata.version)
     if ($Revision -and $version -ne $Revision) { throw "AU produced $version instead of $Revision" }
+    if ($testOnly -and $version -ne $previousVersion) {
+        throw "Unchanged companion version changed from $previousVersion to $version"
+    }
     if ($Discover -and -not $testOnly -and [version]$version -le [version]$previousVersion) {
         throw 'Discovery must increase version'
     }

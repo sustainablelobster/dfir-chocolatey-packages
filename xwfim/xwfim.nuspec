@@ -6,7 +6,7 @@
     <title>XWFIM</title>
     <authors>Eric Zimmerman</authors>
     <owners>EricRZimmerman, sustainablelobster</owners>
-    <licenseUrl>https://download.ericzimmermanstools.com/XWFIM.zip</licenseUrl>
+    <licenseUrl>https://download.ericzimmermanstools.com/net/XWFIM.zip</licenseUrl>
     <projectUrl>https://ericzimmerman.github.io/</projectUrl>
     <iconUrl>https://rawcdn.githack.com/sustainablelobster/dfir-chocolatey-packages/refs/heads/master/xwfim/icon.png</iconUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
@@ -17,6 +17,9 @@
     <tags>X-Ways forensics installer</tags>
     <packageSourceUrl>https://github.com/sustainablelobster/dfir-chocolatey-packages/tree/master/xwfim</packageSourceUrl>
     <docsUrl>https://leanpub.com/eztoolsmanuals</docsUrl>
+    <dependencies>
+      <dependency id="dotnet-10.0-desktopruntime" version="10.0.0" />
+    </dependencies>
   </metadata>
   <files>
     <file src="tools\**" target="tools" />

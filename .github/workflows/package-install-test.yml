@@ -161,6 +161,7 @@ jobs:
       packages: ${{ steps.index.outputs.packages }}
       families: ${{ steps.index.outputs.families }}
       releases: ${{ steps.index.outputs.releases }}
+      checks: ${{ steps.index.outputs.checks }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -186,8 +187,7 @@ jobs:
       fail-fast: false
       max-parallel: 12
       matrix:
-        package: ${{ fromJSON(needs.candidates.outputs.packages) }}
-        mode: [fresh, upgrade]
+        include: ${{ fromJSON(needs.candidates.outputs.checks) }}
     defaults:
       run:
         shell: powershell
@@ -259,7 +259,7 @@ jobs:
   publish:
     needs: [plan, gate]
     if: >-
-      !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.ready != '[]' &&
+      !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.ready != '{}' && needs.gate.outputs.ready != '' &&
       github.repository == 'sustainablelobster/dfir-chocolatey-packages' &&
       github.ref == 'refs/heads/master' && vars.CHOCO_PUBLISH != 'false' &&
       ((github.event_name == 'schedule' && needs.plan.outputs.mode == 'discover') ||

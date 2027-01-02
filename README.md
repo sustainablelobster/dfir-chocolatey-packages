@@ -10,9 +10,9 @@ The **Chocolatey packages** workflow uses Windows PowerShell, Chocolatey and AU 
 
 | Trigger | Work performed |
 | --- | --- |
-| Pull request | Validate changed packages. Changes to shared build or test code run the full suite. |
+| Pull request | Build changed packages and test fresh installation, runtime and removal. Shared build/test changes validate all packages. |
 | Every six hours at 00:17, 06:17, 12:17 and 18:17 UTC | Discover upstream updates, test candidates and submit eligible updates when publishing is enabled. |
-| Sunday at 03:37 UTC | Rebuild and test all packages without publishing. |
+| Sunday at 03:37 UTC | Rebuild and test fresh installation, runtime and removal for all packages without publishing. |
 | Run workflow | Validate all packages or choose one ID. Optionally specify an exact higher revision and request publication. |
 
 Use **Run workflow** on `master` with `release` unchecked to preview a change. Set `package` to an ID such as `dcode`, and use `revision` for a package-only correction. AU must produce the requested version or the build fails. For packages without an updater, the workflow packs the committed nuspec, optionally overriding its version. Update the payload URL, filename and SHA256 together when changing an embedded manual installer. The workflow downloads and verifies these payloads before packing. TimeApp and XWFIM use hash-verified ZIPs from pinned historical Chocolatey packages because the original vendor URLs changed.
@@ -27,7 +27,7 @@ To pause releases, set the repository variable `CHOCO_PUBLISH` to `false` and ch
 
 ## Validation and recovery
 
-Each candidate is built once. Independent fresh and upgrade jobs install the exact archive, check its digest, exercise the installed tool and check cleanup. Upgrade requires an older approved version from Chocolatey. ALEAPP and iLEAPP also require their CLI and GUI packages to coexist and uninstall independently. A failed or missing check blocks that package or pair. An unchanged companion can be tested but cannot be published. Unrelated successful candidates remain eligible.
+Each candidate is built once. Every candidate gets a clean install, installed-archive digest check, actual program runtime check and uninstall check. Routine PR and weekly validation are not releases, so they do not invent an upgrade from an old version. For scheduled-discovery or explicitly requested release candidates, an independent upgrade job installs the newest older public Chocolatey version, upgrades to the exact candidate, runs the program and verifies cleanup. An absent or broken older version fails that release check. ALEAPP and iLEAPP additionally require their CLI and GUI packages to coexist and uninstall independently. An unchanged companion gets fresh and coexistence tests, not a pointless upgrade, and cannot be published. If both companions are release candidates, both need successful upgrade tests. A failed or missing required check blocks that package or pair; unrelated successful release candidates remain eligible.
 
 Inspect the **candidates** and **gate** summaries even if the overall run failed. Download `candidate-<id>` for the archive, SHA256, source commit and package metadata. Reports and artifacts are retained for 14 days. The publish job serializes submissions, verifies the archive and its complete packed nuspec metadata against the Git write-back files, and checks both Chocolatey’s exact-version feed and public version page before creating a recovery tag. A known version (including rejected or pending versions) or an inconclusive lookup blocks submission. It writes a recovery tag before uploading. A successful submission updates `master`, creates `<id>-<version>` and removes the recovery tag in one atomic Git push. Submission does not imply moderation approval.
 

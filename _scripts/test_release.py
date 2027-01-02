@@ -64,16 +64,73 @@ class ReleaseTests(unittest.TestCase):
         with patch.dict(os.environ, MODE="discover", PACKAGES='["dcode","aleapp","aleapp-gui","missing"]'):
             release.index()
         self.assertEqual(self.output(), {"packages": ["aleapp", "aleapp-gui"],
-                                         "families": ["aleapp"], "releases": {"aleapp": "hash"}})
+                                         "families": ["aleapp"], "releases": {"aleapp": "hash"},
+                                         "checks": [{"package": "aleapp", "mode": "fresh"},
+                                                    {"package": "aleapp-gui", "mode": "fresh"},
+                                                    {"package": "aleapp", "mode": "upgrade"}]})
 
     def test_isolation(self):
-        jobs = [{"name": n, "conclusion": "success"} for p in ("dcode", "aleapp", "hindsight")
-                for n in release.required(p) if n not in ("aleapp CLI/GUI coexistence", "hindsight (upgrade)")]
+        releases = ("dcode", "aleapp", "hindsight")
+        jobs = [{"name": n, "conclusion": "success"} for p in releases
+                for n in release.required(p, releases) if n not in ("aleapp CLI/GUI coexistence", "hindsight (upgrade)")]
         with patch.dict(os.environ, PACKAGES='["dcode","aleapp","hindsight"]',
                         RELEASES='{"dcode":"x","aleapp":"y","hindsight":"z"}'), \
                 patch("subprocess.check_output", return_value=json.dumps([{"jobs": jobs}])):
             release.gate()
         self.assertEqual(self.output()["ready"], {"dcode": "x"})
+
+    def test_routine_validation_has_no_upgrade_or_release(self):
+        for name in ("dcode", "aleapp", "aleapp-gui"):
+            path = Path("reports", "report-" + name)
+            path.mkdir(parents=True)
+            (path / "candidate.json").write_text(json.dumps({
+                "package": name, "version": "1.2", "unchanged": False, "sha256": "hash"}))
+        names = ["aleapp", "aleapp-gui", "dcode"]
+        with patch.dict(os.environ, MODE="validate", PACKAGES=json.dumps(names)):
+            release.index()
+        self.assertEqual(self.output(), {"packages": names, "families": ["aleapp"], "releases": {},
+                                         "checks": [{"package": p, "mode": "fresh"} for p in names]})
+        Path("outputs").unlink()
+        jobs = [{"name": n, "conclusion": "success"} for p in names for n in release.required(p, {})]
+        with patch.dict(os.environ, PACKAGES=json.dumps(names), RELEASES="{}"), \
+                patch("subprocess.check_output", return_value=json.dumps([{"jobs": jobs}])):
+            release.gate()
+        self.assertEqual(self.output(), {"ready": {}})
+        self.assertIn("no release upgrade requested", Path("summary").read_text())
+
+    def test_release_upgrade_remains_mandatory(self):
+        names = ["aleapp", "aleapp-gui"]
+        for name in names:
+            path = Path("reports", "report-" + name)
+            path.mkdir(parents=True)
+            (path / "candidate.json").write_text(json.dumps({
+                "package": name, "version": "1.2", "unchanged": False, "sha256": name}))
+        with patch.dict(os.environ, MODE="manual", REQUESTED="aleapp", PACKAGES=json.dumps(names)):
+            release.index()
+        self.assertEqual(self.output(), {"packages": names, "families": ["aleapp"],
+                                         "releases": {"aleapp": "aleapp"},
+                                         "checks": [{"package": p, "mode": "fresh"} for p in names]
+                                                   + [{"package": "aleapp", "mode": "upgrade"}]})
+        Path("outputs").unlink()
+        jobs = [{"name": n, "conclusion": "success"} for p in names for n in release.required(p, {})]
+        with patch.dict(os.environ, PACKAGES=json.dumps(names), RELEASES='{"aleapp":"aleapp"}'), \
+                patch("subprocess.check_output", return_value=json.dumps([{"jobs": jobs}])):
+            release.gate()
+        self.assertEqual(self.output(), {"ready": {}})
+        self.assertIn("aleapp (upgrade)", Path("summary").read_text())
+        Path("outputs").unlink()
+        jobs.append({"name": "aleapp (upgrade)", "conclusion": "success"})
+        with patch.dict(os.environ, PACKAGES=json.dumps(names), RELEASES='{"aleapp":"aleapp"}'), \
+                patch("subprocess.check_output", return_value=json.dumps([{"jobs": jobs}])):
+            release.gate()
+        self.assertEqual(self.output(), {"ready": {"aleapp": "aleapp"}})
+        # If both packages are real releases, the unchanged-companion
+        # exception cannot turn either missing upgrade into a pass.
+        Path("outputs").unlink()
+        with patch.dict(os.environ, PACKAGES=json.dumps(names), RELEASES='{"aleapp":"aleapp","aleapp-gui":"gui"}'), \
+                patch("subprocess.check_output", return_value=json.dumps([{"jobs": jobs}])):
+            release.gate()
+        self.assertEqual(self.output(), {"ready": {}})
 
     def candidate(self, name="demo", *, version="1.2", source_spec=None, packed_spec=None, unchanged=False):
         spec = f"<package><metadata><id>{name}</id><version>{version}</version></metadata></package>".encode()
@@ -119,12 +176,15 @@ class ReleaseTests(unittest.TestCase):
         with patch.dict(os.environ, MODE="discover", PACKAGES='["aleapp","aleapp-gui"]'):
             release.index()
         self.assertEqual(self.output(), {"packages": ["aleapp", "aleapp-gui"],
-                                         "families": ["aleapp"], "releases": {"aleapp": "new"}})
+                                         "families": ["aleapp"], "releases": {"aleapp": "new"},
+                                         "checks": [{"package": "aleapp", "mode": "fresh"},
+                                                    {"package": "aleapp-gui", "mode": "fresh"},
+                                                    {"package": "aleapp", "mode": "upgrade"}]})
         Path("outputs").unlink()
         (selected / "candidate.json").write_text(json.dumps({"package": "aleapp", "unchanged": True}))
         with patch.dict(os.environ, MODE="discover", PACKAGES='["aleapp","aleapp-gui"]'):
             release.index()
-        self.assertEqual(self.output(), {"packages": [], "families": [], "releases": {}})
+        self.assertEqual(self.output(), {"packages": [], "families": [], "releases": {}, "checks": []})
 
     def test_test_only_requires_real_unchanged_leapp_version(self):
         sha = self.candidate("aleapp", unchanged=True)

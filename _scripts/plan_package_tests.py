@@ -95,6 +95,8 @@ def main():
             if not requested:
                 raise ValueError("Manual release or revision requires one package")
             mode = "manual"
+    elif event == "push":
+        selected = ["bulk-extractor", "fastfinder", "hindsight", "loki-scanner"]
     elif event == "schedule":
         if os.environ.get("CRON") == "37 3 * * 0":
             selected = sorted(known)

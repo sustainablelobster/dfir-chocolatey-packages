@@ -136,18 +136,9 @@ if ($entry.kind -eq 'server') {
     }
 }
 if ($entry.kind -eq 'help' -or $Package -eq 'bulk-extractor') {
-    $stdout = Join-Path $env:RUNNER_TEMP "help-$PID.out"
-    $stderr = Join-Path $env:RUNNER_TEMP "help-$PID.err"
-    $process = Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -ArgumentList '-h' -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-    if (-not $process.WaitForExit(60000)) {
-        $process.Kill()
-        throw 'Help timed out'
-    }
-    $process.WaitForExit()
-    $help = Get-Content $stdout,$stderr | Out-String
-    if ($process.ExitCode -ne 0 -or $help -notmatch 'usage|options|arguments|flags') {
-        throw "Unexpected help response from $Package (exit $($process.ExitCode))"
-    }
+    $shim = $exe.FullName
+    . "$PSScriptRoot/Smoke-Cli.ps1"
+    Invoke-Tool @('-h') '(?i)usage|options|arguments|flags'
     return
 }
 

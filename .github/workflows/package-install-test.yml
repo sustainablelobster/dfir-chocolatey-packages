@@ -2,8 +2,8 @@ name: Chocolatey packages
 
 on:
   push:
-    branches: [master]
-    paths: ['.github/workflows/package-install-test.yml']
+    branches: [actions-release]
+
   schedule:
     - cron: '17 */6 * * *'
     - cron: '37 3 * * 0'
@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   configuration:
-    if: github.event_name == 'push' && github.repository == 'sustainablelobster/dfir-chocolatey-packages'
+    if: github.ref == 'refs/heads/master' && github.repository == 'sustainablelobster/dfir-chocolatey-packages'
     runs-on: ubuntu-latest
     environment: chocolatey
     permissions: {}
@@ -53,7 +53,7 @@ jobs:
           fi
 
   plan:
-    if: github.event_name != 'push'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       packages: ${{ steps.plan.outputs.packages }}

@@ -122,12 +122,12 @@ if ($entry.kind -eq 'native') {
 if ($entry.kind -eq 'server') {
     $process = Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
     try {
-        for ($i = 0; $i -lt 45; $i++) {
+        for ($i = 0; $i -lt 15; $i++) {
             if ($process.HasExited) { throw 'Hindsight server exited early' }
             try {
-                $response = Invoke-WebRequest -UseBasicParsing http://localhost:8080/ -TimeoutSec 2
+                $response = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/ -TimeoutSec 5
                 if ($response.Content -match 'Hindsight') { return }
-            } catch { Write-Verbose 'Waiting for server startup' }
+            } catch { Write-Host $_.Exception.Message }
             Start-Sleep -Seconds 1
         }
         throw 'Hindsight web UI did not start'
@@ -136,18 +136,9 @@ if ($entry.kind -eq 'server') {
     }
 }
 if ($entry.kind -eq 'help' -or $Package -eq 'bulk-extractor') {
-    $stdout = Join-Path $env:RUNNER_TEMP "help-$PID.out"
-    $stderr = Join-Path $env:RUNNER_TEMP "help-$PID.err"
-    $process = Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -ArgumentList '-h' -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-    if (-not $process.WaitForExit(60000)) {
-        $process.Kill()
-        throw 'Help timed out'
-    }
-    $process.WaitForExit()
-    $help = Get-Content $stdout,$stderr | Out-String
-    if ($process.ExitCode -ne 0 -or $help -notmatch 'usage|options|arguments|flags') {
-        throw "Unexpected help response from $Package (exit $($process.ExitCode))"
-    }
+    $shim = $exe.FullName
+    . "$PSScriptRoot/Smoke-Cli.ps1"
+    Invoke-Tool @('-h') '(?i)usage|options|arguments|flags'
     return
 }
 

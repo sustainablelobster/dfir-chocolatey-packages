@@ -50,7 +50,7 @@ To update all packages run `./update_all.ps1`. It accepts few options:
 ./update_all.ps1 -Root 'c:\packages'              # Update all packages in the c:\packages folder
 ```
 
-The following global variables influence the execution of `update_all.ps1` script if set prior to the call:
+The following variables influence the execution of `update_all.ps1` script if set prior to the call:
 
 ```powershell
 $au_NoPlugins = $true        #Do not execute plugins
@@ -89,7 +89,7 @@ Force `pkg1` and use explicit version `ver1`, force `pkg2` and ignore `non_exist
 
 To see how versions behave when package update is forced see the [force documentation](https://github.com/majkinetor/au/blob/master/README.md#force-update).
 
-The `[PUSH pkg1 ... pkgN]` directive is also a production action: AppVeyor locates each selected package's nuspec, runs its `update.ps1` if present, then packs and attempts to publish. The manual package path therefore does not guarantee that an automatic package is replayed unchanged. It does not reuse the exact archive from Windows CI, and unattended AU/AppVeyor publication is not gated by the PR runtime workflow. Do not use a push directive to test a package, bypass moderation, or assume tested bytes are identical to the subsequently rebuilt release.
+The `[PUSH pkg1 ... pkgN]` directive is also a production action: AppVeyor locates each selected package's nuspec, runs its `update.ps1` if present, then packs and attempts to publish. This path does not reuse the exact archive from Windows CI, and unattended AU/AppVeyor publication is not gated by the PR runtime workflow. Do not use a push directive to test a package, bypass moderation, or assume tested bytes are identical to the subsequently rebuilt release.
 
 ## Start using AU with your own packages
 

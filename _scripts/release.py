@@ -56,12 +56,17 @@ def index():
         if selected & pair:
             families.append(family)
             selected |= pair
+    # Routine validation needs a fresh install, actual program execution
+    # and uninstall. Only a release candidate gets a real upgrade test.
+    checks = [{"package": name, "mode": "fresh"} for name in sorted(selected)]
+    checks += [{"package": name, "mode": "upgrade"} for name in sorted(releases)]
     emit("packages", sorted(selected))
     emit("families", families)
     emit("releases", releases)
+    emit("checks", checks)
 
 
-def required(name):
+def required(name, releases):
     family = name.removesuffix("-gui")
     names = [name]
     checks = []
@@ -69,7 +74,9 @@ def required(name):
         names = [family, family + "-gui"]
         checks.append(f"{family} CLI/GUI coexistence")
     for package in names:
-        checks.extend([f"Build {package}", f"{package} (fresh)", f"{package} (upgrade)"])
+        checks.extend([f"Build {package}", f"{package} (fresh)"])
+        if package in releases:
+            checks.append(f"{package} (upgrade)")
     return checks
 
 
@@ -84,11 +91,14 @@ def gate():
     releases = json.loads(ENV["RELEASES"])
     ready = {}
     for name in json.loads(ENV["PACKAGES"]):
-        missing = set(required(name)) - passed
+        missing = set(required(name, releases)) - passed
         if missing:
             report(f"- {name} held back. Missing successful jobs: {', '.join(sorted(missing))}")
         else:
-            report(f"- {name} passed validation")
+            if name in releases:
+                report(f"- {name} passed fresh and upgrade validation")
+            else:
+                report(f"- {name} passed fresh validation; no release upgrade requested")
             if name in releases:
                 ready[name] = releases[name]
     emit("ready", ready)

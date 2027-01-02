@@ -6,7 +6,7 @@ These packages install digital forensics and incident response tools on Windows.
 
 ## GitHub Actions
 
-The **Chocolatey packages** workflow uses Windows PowerShell, Chocolatey and AU 2022.10.24. The release job is disabled by default. During migration the existing publisher remains responsible for releases. See [the cutover checklist](MIGRATION.md).
+The **Chocolatey packages** workflow uses Windows PowerShell, Chocolatey and AU 2022.10.24. GitHub Actions handles both validation and releases.
 
 | Trigger | Work performed |
 | --- | --- |
@@ -18,6 +18,12 @@ The **Chocolatey packages** workflow uses Windows PowerShell, Chocolatey and AU 
 Use **Run workflow** on `master` with `release` unchecked to preview a change. Set `package` to an ID such as `dcode`, and use `revision` for a package-only correction. AU must produce the requested version or the build fails. For packages without an updater, the workflow packs the committed nuspec, optionally overriding its version. Update the payload URL, filename and SHA256 together when changing an embedded manual installer. The workflow downloads and verifies these payloads before packing. TimeApp and XWFIM use hash-verified ZIPs from pinned historical Chocolatey packages because the original vendor URLs changed.
 
 Publication requires an enabled production environment and a scheduled update or an explicit release request for one package on `master`. Commit messages have no publishing effect in Actions. Check the **publish** job before assuming that a successful validation submitted anything.
+
+## Release settings
+
+Store the Chocolatey publishing key as `CHOCO_API_KEY` in the [chocolatey environment](https://github.com/sustainablelobster/dfir-chocolatey-packages/settings/environments). Restrict deployments to `master`. The publish job uses the built-in GitHub token to update master and tags. No personal GitHub token is required. Pushes that change the workflow check credential availability without uploading.
+
+To pause releases, set the repository variable `CHOCO_PUBLISH` to `false` and check active runs. Remove the variable to resume. Without the key a submission fails before any remote change. Do not retry a pending submission without reconciling it first.
 
 ## Validation and recovery
 

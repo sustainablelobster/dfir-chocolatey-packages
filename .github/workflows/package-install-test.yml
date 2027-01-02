@@ -2,7 +2,8 @@ name: Chocolatey packages
 
 on:
   push:
-    branches: [actions-release]
+    branches: [master]
+    paths: ['.github/workflows/package-install-test.yml']
   schedule:
     - cron: '17 */6 * * *'
     - cron: '37 3 * * 0'
@@ -32,7 +33,27 @@ permissions:
   contents: read
 
 jobs:
+  configuration:
+    if: github.event_name == 'push' && github.repository == 'sustainablelobster/dfir-chocolatey-packages'
+    runs-on: ubuntu-latest
+    environment: chocolatey
+    permissions: {}
+    steps:
+      - name: Check production configuration without uploading
+        env:
+          CONFIGURED: ${{ secrets.CHOCO_API_KEY != '' }}
+          PAUSED: ${{ vars.CHOCO_PUBLISH == 'false' }}
+        run: |
+          if [[ "$CONFIGURED" != "true" ]]; then
+            echo '::warning::Set CHOCO_API_KEY in the chocolatey environment before publishing.'
+          elif [[ "$PAUSED" == "true" ]]; then
+            echo '::warning::Publishing is paused by CHOCO_PUBLISH.'
+          else
+            echo 'Publishing credential configured. No upload attempted.'
+          fi
+
   plan:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     outputs:
       packages: ${{ steps.plan.outputs.packages }}
@@ -93,6 +114,12 @@ jobs:
           if ($env:PACKAGE -eq $env:REQUESTED -and $env:REVISION) { $params.Revision = $env:REVISION }
           .\_scripts\Build-PackageCandidate.ps1 @params
           if (Test-Path "$env:RUNNER_TEMP\candidate\*.nupkg") { "built=true" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append }
+      - name: Verify package identity and metadata before testing
+        if: env.built == 'true'
+        shell: powershell
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: python _scripts/release.py verify
       - name: Save immutable candidate archive
         if: env.built == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -218,7 +245,7 @@ jobs:
     if: >-
       !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.ready != '[]' &&
       github.repository == 'sustainablelobster/dfir-chocolatey-packages' &&
-      github.ref == 'refs/heads/master' && vars.CHOCO_PUBLISH == 'true' &&
+      github.ref == 'refs/heads/master' && vars.CHOCO_PUBLISH != 'false' &&
       ((github.event_name == 'schedule' && needs.plan.outputs.mode == 'discover') ||
        (github.event_name == 'workflow_dispatch' && inputs.release && needs.plan.outputs.mode == 'manual'))
     environment: chocolatey

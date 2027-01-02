@@ -128,6 +128,11 @@ def verify(directory, name, expected):
     return archive, version
 
 
+def check_build():
+    directory = Path(ENV["RUNNER_TEMP"], "candidate")
+    verify(directory, ENV["PACKAGE"], read(directory / "candidate.json")["sha256"])
+
+
 def upload(archive, key):
     # NuGet v2 multipart PUT. Do not put the API key in argv or follow redirects.
     status = subprocess.check_output([
@@ -190,4 +195,4 @@ def publish():
 
 
 if __name__ == "__main__":
-    {"index": index, "gate": gate, "publish": publish}[sys.argv[1]]()
+    {"verify": check_build, "index": index, "gate": gate, "publish": publish}[sys.argv[1]]()

@@ -1,13 +1,11 @@
 {
   "arsenalimagemounter": {
     "exe": "ArsenalImageMounter.exe",
-    "gui": true,
-    "fixedVersion": "3.13.368.20270101"
+    "gui": true
   },
   "hibernation-recon": {
     "exe": "HibernationRecon.exe",
-    "gui": true,
-    "fixedVersion": "1.2.3.97"
+    "gui": true
   },
   "dcode": {
     "exe": "DCode.exe",
@@ -15,13 +13,11 @@
     "nativeGui": true
   },
   "python3-virtualenv": {
-    "kind": "virtualenv",
-    "fixedVersion": "21.19.0.20270101"
+    "kind": "virtualenv"
   },
   "volatility3": {
     "kind": "volatility",
-    "exe": "vol.exe",
-    "fixedVersion": "2.28.2.20270101"
+    "exe": "vol.exe"
   },
   "aurora-ir": {
     "exe": "Aurora.exe",

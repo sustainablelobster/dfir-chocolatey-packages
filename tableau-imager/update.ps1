@@ -16,17 +16,51 @@ function global:Convert-TableauVersion([string]$Value) {
     [version]::new($v.Major, $v.Minor, [Math]::Max(0,$v.Build), [Math]::Max(0,$v.Revision))
 }
 
-function global:Get-TableauMsiProperty($Database, [string]$Property) {
-    $query = 'SELECT `Value` FROM `Property` WHERE `Property` = ''{0}''' -f $Property
-    $view = $Database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $Database, @($query))
-    try {
-        $null = $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
-        $record = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)
-        if (-not $record) { throw "MSI property $Property missing" }
+# Query installer properties read-only using Windows Installer's native API.
+# Explicitly typed handles avoid the COM argument-marshalling ambiguity.
+if (-not ('TableauMsi' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class TableauMsi {
+    [DllImport("msi.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    private static extern uint MsiOpenDatabaseW(string path, IntPtr persist, out uint database);
+    [DllImport("msi.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    private static extern uint MsiDatabaseOpenViewW(uint database, string query, out uint view);
+    [DllImport("msi.dll")]
+    private static extern uint MsiViewExecute(uint view, uint record);
+    [DllImport("msi.dll")]
+    private static extern uint MsiViewFetch(uint view, out uint record);
+    [DllImport("msi.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    private static extern uint MsiRecordGetStringW(uint record, uint field, StringBuilder buffer, ref uint length);
+    [DllImport("msi.dll")]
+    private static extern uint MsiCloseHandle(uint handle);
+    private static void Check(uint result, string action) {
+        if (result != 0) throw new InvalidOperationException(action + " failed: " + result);
+    }
+    public static string Property(string path, string property) {
+        if (property != "ProductName" && property != "ProductVersion")
+            throw new ArgumentException("Unexpected installer property");
+        uint database = 0, view = 0, record = 0;
         try {
-            [string]$record.GetType().InvokeMember('StringData', 'GetProperty', $null, $record, @([int]1))
-        } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($record) }
-    } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($view) }
+            Check(MsiOpenDatabaseW(path, IntPtr.Zero, out database), "Open read-only MSI");
+            string query = "SELECT `Value` FROM `Property` WHERE `Property` = '" + property + "'";
+            Check(MsiDatabaseOpenViewW(database, query, out view), "Open property query");
+            Check(MsiViewExecute(view, 0), "Execute property query");
+            Check(MsiViewFetch(view, out record), "Fetch " + property);
+            var buffer = new StringBuilder(1024);
+            uint size = (uint)buffer.Capacity;
+            Check(MsiRecordGetStringW(record, 1, buffer, ref size), "Read " + property);
+            return buffer.ToString();
+        } finally {
+            if (record != 0) MsiCloseHandle(record);
+            if (view != 0) MsiCloseHandle(view);
+            if (database != 0) MsiCloseHandle(database);
+        }
+    }
+}
+'@
 }
 
 function global:au_GetLatest {
@@ -46,7 +80,6 @@ function global:au_GetLatest {
     if ($proposed -lt $previous) { throw 'Support page moved to an older release' }
     $packageVersion = [string](([xml](Get-Content -LiteralPath '.\tableau-imager.nuspec' -Raw)).package.metadata.version)
     $path = Join-Path $env:TEMP ('tableau-' + [guid]::NewGuid().ToString() + '.msi')
-    $installer = $database = $null
     try {
         # Inspect a temporary download. Never embed proprietary MSI files.
         Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $path
@@ -54,10 +87,8 @@ function global:au_GetLatest {
         if ($proposed -eq $previous -and $hash -ne $oldHash.Groups[1].Value) {
             throw 'Existing version MSI changed; review the new bytes before updating'
         }
-        $installer = New-Object -ComObject WindowsInstaller.Installer
-        $database = $installer.GetType().InvokeMember('OpenDatabase','InvokeMethod',$null,$installer,@($path,[int]0))
-        $name = Get-TableauMsiProperty $database 'ProductName'
-        $softwareVersion = Get-TableauMsiProperty $database 'ProductVersion'
+        $name = [TableauMsi]::Property($path, 'ProductName')
+        $softwareVersion = [TableauMsi]::Property($path, 'ProductVersion')
         if ($name -notmatch '^Tableau (?:Forensic )?Imager\b') { throw "Unexpected MSI product: $name" }
         $actual = Convert-TableauVersion $softwareVersion
         $parts = $advertised.Split('.').Count
@@ -83,8 +114,6 @@ function global:au_GetLatest {
         # leave its committed Chocolatey revision unchanged in discovery.
         @{ Version = $packageVersion; URL32 = $url; Checksum32 = $hash; SoftwareVersion = $softwareVersion }
     } finally {
-        if ($database) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($database) }
-        if ($installer) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($installer) }
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
     }
 }

@@ -22,5 +22,70 @@
     "kind": "volatility",
     "exe": "vol.exe",
     "fixedVersion": "2.28.2.20270101"
+  },
+  "aurora-ir": {
+    "exe": "Aurora.exe",
+    "gui": true
+  },
+  "autorunner": {
+    "exe": "autorunner.exe",
+    "gui": true
+  },
+  "fulleventlogview": {
+    "exe": "FullEventLogView.exe",
+    "gui": true
+  },
+  "logfileparser": {
+    "exe": "LogFileParser.exe",
+    "gui": true
+  },
+  "mft2csv": {
+    "exe": "Mft2Csv.exe",
+    "gui": true
+  },
+  "usnjrnl2csv": {
+    "exe": "UsnJrnl2Csv.exe",
+    "gui": true
+  },
+  "timeapp": {
+    "exe": "TimeApp.exe",
+    "gui": true
+  },
+  "xwfim": {
+    "exe": "XWFIM.exe",
+    "gui": true
+  },
+  "fastfinder": {
+    "exe": "fastfinder64.exe",
+    "kind": "help"
+  },
+  "hindsight": {
+    "exe": "hindsight.exe",
+    "kind": "help"
+  },
+  "hindsight-gui": {
+    "exe": "hindsight_gui.exe",
+    "kind": "server"
+  },
+  "loki-scanner": {
+    "exe": "loki.exe",
+    "kind": "help"
+  },
+  "cyberchef": {
+    "kind": "browser"
+  },
+  "ericzimmermantools": {
+    "kind": "meta"
+  },
+  "bulk-extractor": {
+    "kind": "native",
+    "exe": "bulk_extractor.exe",
+    "folder": "Bulk Extractor*"
+  },
+  "tableau-imager": {
+    "kind": "native",
+    "exe": "TableauImager.exe",
+    "gui": true,
+    "folder": "*Tableau*"
   }
 }

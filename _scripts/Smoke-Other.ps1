@@ -59,24 +59,97 @@ if ($entry.kind -in 'virtualenv','volatility') {
     return
 }
 
-$shim = Join-Path $env:ChocolateyInstall "bin\$($entry.exe)"
-$roots = if ($entry.nativeGui) { @(Join-Path ${env:ProgramFiles(x86)} "Digital Detective"; Join-Path $env:ProgramFiles "Digital Detective") } else { @($toolDir) }
-function Find-InstalledExe {
-    foreach ($root in $roots) {
-        if (Test-Path -LiteralPath $root) { Get-ChildItem -LiteralPath $root -Recurse -Filter $entry.exe -File }
+if ($entry.kind -eq 'browser') {
+    $link = Join-Path $env:USERPROFILE 'Desktop\CyberChef.lnk'
+    if ($Uninstall) {
+        if (Test-Path $link) { throw 'CyberChef shortcut survived uninstall' }
+        return
     }
-}
-
-if ($Uninstall) {
-    if (Test-Path -LiteralPath $shim) { throw "$Package shim survived uninstall" }
-    if (@(Find-InstalledExe).Count -ne 0) { throw "$Package executable survived uninstall" }
+    $target = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+    if (-not $target -or $target -notlike "$toolDir\CyberChef*.html") { throw 'Invalid CyberChef shortcut' }
+    $chrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
+    $url = ([uri]$target).AbsoluteUri + '#recipe=To_Base64()&input=YWJj'
+    $dom = & $chrome --headless --disable-gpu --virtual-time-budget=15000 --dump-dom $url | Out-String
+    if ($LASTEXITCODE -or $dom -notmatch 'id="recipe"' -or $dom -notmatch 'id="output"') {
+        throw 'CyberChef did not initialize'
+    }
     return
 }
+if ($entry.kind -eq 'meta') {
+    if (-not $Uninstall) {
+        $metadata = ([xml](Get-Content "$packageDir/$Package.nuspec" -Raw)).package.metadata
+        foreach ($dep in $metadata.dependencies.dependency) {
+            if (-not (Test-Path "$env:ChocolateyInstall/lib/$($dep.id)/$($dep.id).nuspec")) {
+                throw "Missing dependency $($dep.id)"
+            }
+        }
+        & "$PSScriptRoot/Smoke-Zimmerman.ps1" -Package bstrings
+    }
+    return
+}
+if ($entry.kind -eq 'native') {
+    $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | ForEach-Object {
+        Get-ChildItem $_ -Directory -Filter $entry.folder
+    }
+    $files = @($roots | ForEach-Object { Get-ChildItem $_.FullName -File -Recurse -Filter $entry.exe })
+    if ($Uninstall) {
+        if ($files.Count) { throw 'Native executable survived uninstall' }
+        return
+    }
+    if ($files.Count -ne 1) { throw 'Cannot locate installed native executable' }
+    $exe = $files[0]
+} else {
+    $shim = Join-Path $env:ChocolateyInstall "bin\$($entry.exe)"
+    $roots = if ($entry.nativeGui) { @(Join-Path ${env:ProgramFiles(x86)} "Digital Detective"; Join-Path $env:ProgramFiles "Digital Detective") } else { @($toolDir) }
+    function Find-InstalledExe {
+        foreach ($root in $roots) {
+            if (Test-Path -LiteralPath $root) { Get-ChildItem -LiteralPath $root -Recurse -Filter $entry.exe -File }
+        }
+    }
 
-$executables = @(Find-InstalledExe)
-if ($executables.Count -ne 1) { throw "Expected exactly one installed $($entry.exe), got $($executables.Count)" }
-$exe = $executables[0]
-if (-not $entry.nativeGui -and -not (Test-Path -LiteralPath $shim)) { throw "Missing installed shim for $($entry.exe)" }
+    if ($Uninstall) {
+        if (Test-Path -LiteralPath $shim) { throw "$Package shim survived uninstall" }
+        if (@(Find-InstalledExe).Count -ne 0) { throw "$Package executable survived uninstall" }
+        return
+    }
+
+    $executables = @(Find-InstalledExe)
+    if ($executables.Count -ne 1) { throw "Expected exactly one installed $($entry.exe), got $($executables.Count)" }
+    $exe = $executables[0]
+    if (-not $entry.nativeGui -and -not (Test-Path -LiteralPath $shim)) { throw "Missing installed shim for $($entry.exe)" }
+
+}
+if ($entry.kind -eq 'server') {
+    $process = Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+    try {
+        for ($i = 0; $i -lt 45; $i++) {
+            if ($process.HasExited) { throw 'Hindsight server exited early' }
+            try {
+                $response = Invoke-WebRequest -UseBasicParsing http://localhost:8080/ -TimeoutSec 2
+                if ($response.Content -match 'Hindsight') { return }
+            } catch { Write-Verbose 'Waiting for server startup' }
+            Start-Sleep -Seconds 1
+        }
+        throw 'Hindsight web UI did not start'
+    } finally {
+        if (-not $process.HasExited) { taskkill.exe /PID $process.Id /T /F | Out-Null }
+    }
+}
+if ($entry.kind -eq 'help' -or $Package -eq 'bulk-extractor') {
+    $stdout = Join-Path $env:RUNNER_TEMP "help-$PID.out"
+    $stderr = Join-Path $env:RUNNER_TEMP "help-$PID.err"
+    $process = Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -ArgumentList '-h' -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    if (-not $process.WaitForExit(60000)) {
+        $process.Kill()
+        throw 'Help timed out'
+    }
+    $process.WaitForExit()
+    $help = Get-Content $stdout,$stderr | Out-String
+    if ($process.ExitCode -ne 0 -or $help -notmatch 'usage|options|arguments|flags') {
+        throw "Unexpected help response from $Package (exit $($process.ExitCode))"
+    }
+    return
+}
 
 # Hosted runners already have several runtimes installed. Verify declared package
 # dependencies against the app's requested shared frameworks so preinstalled

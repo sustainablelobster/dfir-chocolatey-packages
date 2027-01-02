@@ -13,6 +13,8 @@ CATALOGS = (
 )
 SHARED = {
     "_scripts/Build-PackageCandidate.ps1",
+    "_scripts/Build-ManualPackage.ps1",
+    "_scripts/release.py",
     "_scripts/Test-PackageInstall.ps1",
     "_scripts/Test-LeappCoInstall.ps1",
     "_scripts/plan_package_tests.py",
@@ -79,10 +81,26 @@ def main():
         raise ValueError("Runtime smoke-test catalogs are empty")
 
     event = os.environ["EVENT"]
+    packages = package_dirs(git_paths("ls-files", "-z"))
+    if packages != known:
+        raise ValueError(f"Package/catalog mismatch: {sorted(packages ^ known)}")
+    requested = os.environ.get("REQUESTED_PACKAGE", "")
+    revision = os.environ.get("REVISION", "")
+    mode = "validate"
     if event == "workflow_dispatch":
-        selected = select_packages(known, [], set(), set(),
-                                   requested=os.environ.get("REQUESTED_PACKAGE"),
-                                   dispatch=True)
+        selected = select_packages(known, [], set(), set(), requested=requested, dispatch=True)
+        if revision and not re.fullmatch(r"[0-9]+(?:[.][0-9]+){1,3}", revision):
+            raise ValueError("Invalid revision")
+        if os.environ.get("RELEASE") == "true" or revision:
+            if not requested:
+                raise ValueError("Manual release or revision requires one package")
+            mode = "manual"
+    elif event in ("schedule", "push"):
+        if os.environ.get("CRON") == "37 3 * * 0":
+            selected = sorted(known)
+        else:
+            mode = "discover"
+            selected = sorted(p for p in known if Path(p, "update.ps1").is_file())
     elif event == "pull_request":
         base = os.environ["BASE_SHA"]
         head = os.environ["HEAD_SHA"]
@@ -94,14 +112,14 @@ def main():
     else:
         raise ValueError(f"Unsupported event: {event}")
 
-    families = [
-        name for name in ("aleapp", "ileapp")
-        if name in selected and name + "-gui" in selected
-    ]
+    for family in ("aleapp", "ileapp"):
+        pair = {family, family + "-gui"}
+        if pair.intersection(selected):
+            selected = sorted(set(selected) | pair)
     print("Selected runtime tests:", ", ".join(selected))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         output.write(f"packages={json.dumps(selected, separators=(',', ':'))}\n")
-        output.write(f"leapp_families={json.dumps(families, separators=(',', ':'))}\n")
+        output.write(f"mode={mode}\n")
 
 
 if __name__ == "__main__":

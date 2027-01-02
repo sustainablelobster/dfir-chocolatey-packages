@@ -1,20 +1,17 @@
-name: Windows package installation
+name: Chocolatey packages
 
 on:
+  push:
+    branches: [actions-release]
+  schedule:
+    - cron: '17 */6 * * *'
+    - cron: '37 3 * * 0'
   pull_request:
     paths:
       - '**/update.ps1'
       - '**/*.nuspec'
       - '**/tools/**'
-      - '_scripts/Build-PackageCandidate.ps1'
-      - '_scripts/Test-PackageInstall.ps1'
-      - '_scripts/Test-LeappCoInstall.ps1'
-      - '_scripts/Smoke-*.ps1'
-      - '_scripts/zimmerman-test-catalog.json'
-      - '_scripts/leapp-test-catalog.json'
-      - '_scripts/other-test-catalog.json'
-      - '_scripts/plan_package_tests.py'
-      - '_scripts/test_plan_package_tests.py'
+      - '_scripts/**'
       - '.github/workflows/package-install-test.yml'
   workflow_dispatch:
     inputs:
@@ -22,6 +19,14 @@ on:
         description: Package ID (empty tests every supported package)
         required: false
         type: string
+
+      revision:
+        description: Optional exact package revision (requires package)
+        type: string
+      release:
+        description: Publish the selected package if production is enabled on master
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,17 +36,20 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       packages: ${{ steps.plan.outputs.packages }}
-      leapp_families: ${{ steps.plan.outputs.leapp_families }}
+      mode: ${{ steps.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Test package-selection rules
-        run: python3 -m unittest discover -s _scripts -p test_plan_package_tests.py
+        run: python3 -m unittest discover -s _scripts -p 'test_*.py'
       - id: plan
         shell: bash
         env:
+          CRON: ${{ github.event.schedule }}
+          REVISION: ${{ inputs.revision }}
+          RELEASE: ${{ inputs.release }}
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -74,26 +82,60 @@ jobs:
           Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force
           Install-Module -Name AU -RequiredVersion 2022.10.24 -Scope CurrentUser -Force -AllowClobber
       - name: Build candidate once
+        env:
+          PACKAGE: ${{ matrix.package }}
+          REQUESTED: ${{ inputs.package }}
+          REVISION: ${{ inputs.revision }}
+          MODE: ${{ needs.plan.outputs.mode }}
         run: |
-          $other = Get-Content _scripts/other-test-catalog.json -Raw | ConvertFrom-Json
-          $fix = $other.PSObject.Properties['${{ matrix.package }}']
-          if ($fix -and $fix.Value.fixedVersion) {
-              $current = [version](([xml](Get-Content '${{ matrix.package }}/${{ matrix.package }}.nuspec' -Raw)).package.metadata.version)
-              if ([version]$fix.Value.fixedVersion -gt $current) { $global:au_Version = $fix.Value.fixedVersion }
-          }
-          .\_scripts\Build-PackageCandidate.ps1 -Package '${{ matrix.package }}' -OutputDirectory "$env:RUNNER_TEMP\candidate"
+          $params = @{ Package=$env:PACKAGE; OutputDirectory="$env:RUNNER_TEMP\candidate" }
+          if ($env:MODE -eq 'discover') { $params.Discover = $true }
+          if ($env:PACKAGE -eq $env:REQUESTED -and $env:REVISION) { $params.Revision = $env:REVISION }
+          .\_scripts\Build-PackageCandidate.ps1 @params
+          if (Test-Path "$env:RUNNER_TEMP\candidate\*.nupkg") { "built=true" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append }
       - name: Save immutable candidate archive
+        if: env.built == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-${{ matrix.package }}
           path: ${{ runner.temp }}/candidate
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 14
           compression-level: 0
 
-  install:
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-${{ matrix.package }}
+          path: ${{ runner.temp }}/candidate/candidate.json
+          if-no-files-found: error
+          retention-days: 14
+
+  candidates:
     needs: [plan, build]
-    if: always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.packages != '[]'
+    if: "!cancelled() && needs.plan.result == 'success'"
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.index.outputs.packages }}
+      families: ${{ steps.index.outputs.families }}
+      releases: ${{ steps.index.outputs.releases }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: report-*
+          path: reports
+      - id: index
+        env:
+          PACKAGES: ${{ needs.plan.outputs.packages }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          REQUESTED: ${{ inputs.package }}
+        run: python3 _scripts/release.py index
+
+  install:
+    needs: candidates
+    if: "!cancelled() && needs.candidates.result == 'success' && needs.candidates.outputs.packages != '[]'"
     name: ${{ matrix.package }} (${{ matrix.mode }})
     runs-on: windows-2025
     timeout-minutes: 30
@@ -101,7 +143,7 @@ jobs:
       fail-fast: false
       max-parallel: 12
       matrix:
-        package: ${{ fromJSON(needs.plan.outputs.packages) }}
+        package: ${{ fromJSON(needs.candidates.outputs.packages) }}
         mode: [fresh, upgrade]
     defaults:
       run:
@@ -123,15 +165,15 @@ jobs:
           .\_scripts\Test-PackageInstall.ps1 -Package '${{ matrix.package }}' -Mode '${{ matrix.mode }}' -SmokeTest $smoke -CandidateDirectory "$env:RUNNER_TEMP\candidate"
 
   coinstall:
-    needs: [plan, build]
-    if: needs.plan.outputs.leapp_families != '[]'
+    needs: candidates
+    if: "!cancelled() && needs.candidates.result == 'success' && needs.candidates.outputs.families != '[]'"
     name: ${{ matrix.family }} CLI/GUI coexistence
     runs-on: windows-2025
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        family: ${{ fromJSON(needs.plan.outputs.leapp_families) }}
+        family: ${{ fromJSON(needs.candidates.outputs.families) }}
     defaults:
       run:
         shell: powershell
@@ -150,3 +192,50 @@ jobs:
       - name: Test coinstallation and separate uninstall
         run: |
           .\_scripts\Test-LeappCoInstall.ps1 -Family '${{ matrix.family }}' -CandidateDirectory "$env:RUNNER_TEMP\coinstall"
+
+  gate:
+    needs: [candidates, install, coinstall]
+    if: "!cancelled() && needs.candidates.result == 'success'"
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGES: ${{ needs.candidates.outputs.packages }}
+          RELEASES: ${{ needs.candidates.outputs.releases }}
+        run: python3 _scripts/release.py gate
+
+  publish:
+    needs: [plan, gate]
+    if: >-
+      !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.ready != '[]' &&
+      github.repository == 'sustainablelobster/dfir-chocolatey-packages' &&
+      github.ref == 'refs/heads/master' && vars.CHOCO_PUBLISH == 'true' &&
+      ((github.event_name == 'schedule' && needs.plan.outputs.mode == 'discover') ||
+       (github.event_name == 'workflow_dispatch' && inputs.release && needs.plan.outputs.mode == 'manual'))
+    environment: chocolatey
+    concurrency:
+      group: chocolatey-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Publish verified archives and sync metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+          READY: ${{ needs.gate.outputs.ready }}
+        run: python3 _scripts/release.py publish

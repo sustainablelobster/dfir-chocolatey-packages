@@ -36,7 +36,9 @@ function global:au_GetLatest {
 
     $packageVersion = $vendorVersion
     if ($vendorVersion -eq [version]'5.7.26188.46') {
-        $packageVersion = [version]'5.7.26188.47'
+        # Test-only revision to exercise Chocolatey's upgrade from newly approved .47.
+        # Never merge or publish this branch.
+        $packageVersion = [version]'5.7.26188.48'
     } elseif ($vendorVersion -gt $recordedSoftware -and $vendorVersion -le $previousPackage) {
         # A later upstream build can collide with a package-only revision.
         $packageVersion = [version]::new($previousPackage.Major, $previousPackage.Minor, $previousPackage.Build, ($previousPackage.Revision + 1))

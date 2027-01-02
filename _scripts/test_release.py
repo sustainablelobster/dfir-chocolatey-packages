@@ -22,7 +22,7 @@ class ReleaseTests(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.root)
         env = patch.dict(os.environ, GITHUB_OUTPUT="outputs", GITHUB_STEP_SUMMARY="summary",
-                         GITHUB_SHA="abc", GITHUB_RUN_ID="123", GITHUB_REPOSITORY="test/test")
+                         GITHUB_SHA="abc", GITHUB_RUN_ID="123", GITHUB_REPOSITORY="test/test", BUILD_RESULT="success")
         env.start()
         self.addCleanup(env.stop)
 
@@ -61,13 +61,63 @@ class ReleaseTests(unittest.TestCase):
             path.mkdir(parents=True)
             (path / "candidate.json").write_text(json.dumps({
                 "package": name, "version": "1.2", "unchanged": name != "aleapp", "sha256": "hash"}))
-        with patch.dict(os.environ, MODE="discover", PACKAGES='["dcode","aleapp","aleapp-gui","missing"]'):
+        with patch.dict(os.environ, MODE="discover", BUILD_RESULT="failure", PACKAGES='["dcode","aleapp","aleapp-gui","missing"]'):
             release.index()
         self.assertEqual(self.output(), {"packages": ["aleapp", "aleapp-gui"],
                                          "families": ["aleapp"], "releases": {"aleapp": "hash"},
                                          "checks": [{"package": "aleapp", "mode": "fresh"},
                                                     {"package": "aleapp-gui", "mode": "fresh"},
                                                     {"package": "aleapp", "mode": "upgrade"}]})
+
+    def test_single_flattened_report_gets_runtime_check(self):
+        reports = Path("reports")
+        reports.mkdir()
+        (reports / "candidate.json").write_text(json.dumps({
+            "package": "tableau-imager", "version": "20.3.0.1",
+            "unchanged": False, "sha256": "hash"}))
+        with patch.dict(os.environ, MODE="validate", PACKAGES='["tableau-imager"]'):
+            release.index()
+        self.assertEqual(self.output(), {"packages": ["tableau-imager"], "families": [],
+                                         "releases": {}, "checks": [{"package": "tableau-imager", "mode": "fresh"}]})
+        Path("outputs").unlink()
+        with patch.dict(os.environ, MODE="manual", REQUESTED="tableau-imager", PACKAGES='["tableau-imager"]'):
+            release.index()
+        self.assertEqual(self.output()["checks"], [{"package": "tableau-imager", "mode": "fresh"},
+                                                   {"package": "tableau-imager", "mode": "upgrade"}])
+
+    def test_missing_reports_fail_closed_on_green_build(self):
+        with patch.dict(os.environ, MODE="validate", PACKAGES='["tableau-imager"]'):
+            with self.assertRaisesRegex(ValueError, "Missing candidate reports"):
+                release.index()
+        reports = Path("reports")
+        reports.mkdir()
+        (reports / "candidate.json").write_text(json.dumps({
+            "package": "tableau-imager", "version": "20.3.0.1", "sha256": "hash"}))
+        with patch.dict(os.environ, MODE="discover", PACKAGES='["tableau-imager","dcode"]'):
+            with self.assertRaisesRegex(ValueError, "Missing candidate reports"):
+                release.index()
+        with patch.dict(os.environ, MODE="discover", BUILD_RESULT="failure", PACKAGES='["tableau-imager","dcode"]'):
+            release.index()
+        self.assertEqual(self.output()["releases"], {"tableau-imager": "hash"})
+
+    def test_ambiguous_or_wrong_flat_report_rejected(self):
+        reports = Path("reports")
+        reports.mkdir()
+        flat = reports / "candidate.json"
+        flat.write_text(json.dumps({"package": "dcode", "unchanged": True}))
+        with patch.dict(os.environ, MODE="discover", PACKAGES='["tableau-imager"]'):
+            with self.assertRaisesRegex(ValueError, "Unexpected or duplicate report"):
+                release.index()
+        flat.write_text(json.dumps({"package": "tableau-imager", "unchanged": True}))
+        with patch.dict(os.environ, MODE="validate", PACKAGES='["tableau-imager"]'):
+            with self.assertRaisesRegex(ValueError, "did not produce a candidate"):
+                release.index()
+        nested = reports / "report-tableau-imager"
+        nested.mkdir()
+        (nested / "candidate.json").write_bytes(flat.read_bytes())
+        with patch.dict(os.environ, MODE="discover", PACKAGES='["tableau-imager"]'):
+            with self.assertRaisesRegex(ValueError, "Ambiguous report layout"):
+                release.index()
 
     def test_isolation(self):
         releases = ("dcode", "aleapp", "hindsight")

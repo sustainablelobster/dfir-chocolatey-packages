@@ -96,7 +96,7 @@ def main():
                 raise ValueError("Manual release or revision requires one package")
             mode = "manual"
     elif event == "push":
-        selected = ["bulk-extractor", "fastfinder", "hindsight", "loki-scanner"]
+        selected = ["hindsight-gui", "ericzimmermantools"]
     elif event == "schedule":
         if os.environ.get("CRON") == "37 3 * * 0":
             selected = sorted(known)

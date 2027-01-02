@@ -122,12 +122,12 @@ if ($entry.kind -eq 'native') {
 if ($entry.kind -eq 'server') {
     $process = Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
     try {
-        for ($i = 0; $i -lt 45; $i++) {
+        for ($i = 0; $i -lt 15; $i++) {
             if ($process.HasExited) { throw 'Hindsight server exited early' }
             try {
-                $response = Invoke-WebRequest -UseBasicParsing http://localhost:8080/ -TimeoutSec 2
+                $response = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/ -TimeoutSec 5
                 if ($response.Content -match 'Hindsight') { return }
-            } catch { Write-Verbose 'Waiting for server startup' }
+            } catch { Write-Host $_.Exception.Message }
             Start-Sleep -Seconds 1
         }
         throw 'Hindsight web UI did not start'

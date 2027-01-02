@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -24,8 +25,33 @@ class ReleaseTests(unittest.TestCase):
         self.addCleanup(env.stop)
 
     def output(self):
-        return {key: json.loads(value) for key, value in
+        return {key: value if key == "mode" else json.loads(value) for key, value in
                 (line.split("=", 1) for line in Path("outputs").read_text().splitlines())}
+
+    def test_dispatch_and_schedule(self):
+        # Run the real catalog planner against this checkout without updating files.
+        repo = Path(__file__).resolve().parents[1]
+
+        def plan(event, **settings):
+            env = dict(os.environ, EVENT=event, CRON="", REVISION="", RELEASE="false",
+                       REQUESTED_PACKAGE="", GITHUB_OUTPUT=str(self.root / "outputs"))
+            env.update(settings)
+            subprocess.run([sys.executable, "_scripts/plan_package_tests.py"], cwd=repo,
+                           env=env, check=True, capture_output=True)
+            return self.output()
+
+        auto = plan("schedule", CRON="17 */6 * * *")
+        self.assertEqual(auto["mode"], "discover")
+        self.assertEqual(auto["packages"], sorted(p.parent.name for p in repo.glob("*/update.ps1")))
+        weekly = plan("schedule", CRON="37 3 * * 0")
+        self.assertEqual(weekly["mode"], "validate")
+        self.assertEqual(weekly["packages"], sorted(p.parent.name for p in repo.glob("*/*.nuspec")))
+        pair = plan("workflow_dispatch", REQUESTED_PACKAGE="aleapp-gui", RELEASE="true")
+        self.assertEqual(pair, {"packages": ["aleapp", "aleapp-gui"], "mode": "manual"})
+        for settings in ({"RELEASE": "true"}, {"REVISION": "1.2"},
+                         {"REQUESTED_PACKAGE": "aleapp", "REVISION": "1.2 bad"}):
+            with self.assertRaises(subprocess.CalledProcessError):
+                plan("workflow_dispatch", **settings)
 
     def test_index(self):
         for name in ("dcode", "aleapp", "aleapp-gui"):

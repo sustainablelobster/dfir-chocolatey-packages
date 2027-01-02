@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -159,7 +158,11 @@ def publish_one(name, expected, directory, key):
     for rel in (name + ".nuspec", "tools/VERIFICATION.txt", "tools/chocolateyinstall.ps1"):
         target = Path(name, rel)
         if target.is_file():
-            shutil.copyfile(directory / "metadata" / target.name, target)
+            content = (directory / "metadata" / target.name).read_bytes()
+            # Restore repository line endings after a Windows build.
+            if b"\r\n" not in target.read_bytes():
+                content = content.replace(b"\r\n", b"\n")
+            target.write_bytes(content)
             git("add", "--", str(target))
     git("commit", "--allow-empty", "-m", f"Release {tag} [skip ci]",
         "-m", f"Actions run {ENV['GITHUB_RUN_ID']} SHA256 {expected}")

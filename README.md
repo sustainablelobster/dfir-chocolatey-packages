@@ -1,106 +1,41 @@
-[![](https://ci.appveyor.com/api/projects/status/github/sustainablelobster/dfir-chocolatey-packages?svg=true)](https://ci.appveyor.com/project/sustainablelobster/dfir-chocolatey-packages)
-[Update status](https://gist.github.com/sustainablelobster/9bec9a41eecea4b89447ad26780384ec)
-[![](http://transparent-favicon.info/favicon.ico)](#)
-[chocolatey/sustainablelobster](https://chocolatey.org/profiles/sustainablelobster)
+# DFIR Chocolatey packages
 
-This repository contains [chocolatey automatic packages](https://chocolatey.org/docs/automatic-packages).  
-The repository is setup so that you can manage your packages entirely from the GitHub web interface (using AppVeyor to update and push packages) and/or using the local repository copy.
+[Windows validation and updates](https://github.com/sustainablelobster/dfir-chocolatey-packages/actions/workflows/package-install-test.yml) · [Chocolatey packages](https://community.chocolatey.org/profiles/sustainablelobster)
 
-## Prerequisites
+These packages install digital forensics and incident response tools on Windows. Each package has a directory named after its Chocolatey ID. Keep its nuspec, icon, documentation and tools together. An `update.ps1` script marks a package as automatic.
 
-To run locally you will need:
+## GitHub Actions
 
-- Powershell 5+.
-- [Chocolatey Automatic Package Updater Module](https://github.com/majkinetor/au): `Install-Module au` or `cinst au`.
+The **Chocolatey packages** workflow uses Windows PowerShell, Chocolatey and AU 2022.10.24. The release job is disabled by default. During migration the existing publisher remains responsible for releases. See [the cutover checklist](MIGRATION.md).
 
-In order to setup AppVeyor update runner please take a look at the AU wiki [AppVeyor section](https://github.com/majkinetor/au/wiki/AppVeyor).
+| Trigger | Work performed |
+| --- | --- |
+| Pull request | Validate changed packages. Changes to shared build or test code run the full suite. |
+| Every six hours at 00:17, 06:17, 12:17 and 18:17 UTC | Discover upstream updates, test candidates and submit eligible updates when publishing is enabled. |
+| Sunday at 03:37 UTC | Rebuild and test all packages without publishing. |
+| Run workflow | Validate all packages or choose one ID. Optionally specify an exact higher revision and request publication. |
 
-## Create a package
+Use **Run workflow** on `master` with `release` unchecked to preview a change. Set `package` to an ID such as `dcode`, and use `revision` for a package-only correction. AU must produce the requested version or the build fails. For packages without an updater, the workflow packs the committed nuspec, optionally overriding its version. Update the payload URL, filename and SHA256 together when changing an embedded manual installer. The workflow downloads and verifies these payloads before packing. TimeApp and XWFIM use hash-verified ZIPs from pinned historical Chocolatey packages because the original vendor URLs changed.
 
-To create a new package see [Creating the package updater script](https://github.com/majkinetor/au#creating-the-package-updater-script).
+Publication requires an enabled production environment and a scheduled update or an explicit release request for one package on `master`. Commit messages have no publishing effect in Actions. Check the **publish** job before assuming that a successful validation submitted anything.
 
-## Testing the package
+## Validation and recovery
 
-In a package directory, `Test-Package` can test packages locally or use the [chocolatey-test-environment](https://github.com/majkinetor/chocolatey-test-environment) via its `Vagrant` parameter. A successful build or install alone does not prove the installed program works.
+Each candidate is built once. Independent fresh and upgrade jobs install the exact archive, check its digest, exercise the installed tool and check cleanup. Upgrade requires an older approved version from Chocolatey. ALEAPP and iLEAPP also require their CLI and GUI packages to coexist and uninstall independently. A failed or missing check blocks that package or pair. Unrelated successful candidates remain eligible.
 
-The [Windows package installation workflow](.github/workflows/package-install-test.yml) builds a candidate archive once, verifies its hash, installs it on fresh Windows runners, exercises the actual installed program (including GUI launch where appropriate), and checks upgrade and uninstall behavior. It runs on relevant pull requests or by manual dispatch for a configured package. Changes to a package without a runtime smoke-test configuration fail planning rather than silently skipping that package; add the appropriate smoke test and catalog entry before changing an uncovered package. Do not publish from this test workflow. The AU update report above is separate from these runtime test results.
+Inspect the **candidates** and **gate** summaries even if the overall run failed. Download `candidate-<id>` for the archive, SHA256, source commit and package metadata. Reports and artifacts are retained for 14 days. The publish job serializes submissions and writes a recovery tag before uploading. A successful submission updates `master`, creates `<id>-<version>` and removes the recovery tag in one atomic Git push. Submission does not imply moderation approval.
 
+If a `pending/<id>-<version>` tag remains, stop retries for that package. Compare the recorded run and hash with the Chocolatey submission, including moderation history. For a confirmed submission, integrate the tagged metadata into master, create the final version tag on the integrated commit and remove the pending tag. For confirmed non-delivery, remove only that pending tag and start a new run. Leave ambiguous cases blocked until resolved.
 
-## Automatic package update
+## Local development
 
-### Single package
-
-Run from within the directory of the package to update that package:
-   
-    cd <package_dir>
-    ./update.ps1
- 
-If this script is missing, the package is not automatic.  
-Set `$au_Force = $true` prior to script call to update the package even if no new version is found.
-
-### Multiple packages
- 
-To update all packages run `./update_all.ps1`. It accepts few options:
+Use a disposable Windows checkout with Chocolatey installed. Run in elevated Windows PowerShell from the repository root.
 
 ```powershell
-./update_all.ps1 -Name a*                         # Update all packages which name start with letter 'a'
-./update_all.ps1 -ForcedPackages 'cpu-z copyq'    # Update all packages and force cpu-z and copyq
-./update_all.ps1 -ForcedPackages 'copyq:1.2.3'    # Update all packages but force copyq with explicit version
-./update_all.ps1 -ForcedPackages 'libreoffice-streams\fresh:6.1.0]'    # Update all packages but force libreoffice-streams package to update stream `fresh` with explicit version `6.1.0`.
-./update_all.ps1 -Root 'c:\packages'              # Update all packages in the c:\packages folder
+Install-Module AU -RequiredVersion 2022.10.24 -Scope CurrentUser
+$out = Join-Path $env:TEMP 'aleapp-candidate'
+.\_scripts\Build-PackageCandidate.ps1 -Package aleapp -OutputDirectory $out
+.\_scripts\Test-PackageInstall.ps1 -Package aleapp -Mode fresh -SmokeTest .\_scripts\Smoke-Leapp.ps1 -CandidateDirectory $out
 ```
 
-The following variables influence the execution of `update_all.ps1` script if set prior to the call:
-
-```powershell
-$au_NoPlugins = $true        #Do not execute plugins
-$env:au_Push  = 'false'      #Disable Chocolatey pushing in update_all.ps1
-```
-
-You can also call AU method `Update-AUPackages` (alias `updateall`) on its own in the repository root. This will just run the updater for the each package without any other option from `update_all.ps1` script. For example to force update of all packages with a single command execute:
-
-    updateall -Options ([ordered]@{ Force = $true })
-
-## Testing all packages
-
-`test_all.ps1` force-runs AU update/packaging checks with Chocolatey pushing disabled. It does not install and exercise each program:
-
-
-```powershell
-./test_all.ps1                            # Test force update on all packages
-./test_all.ps1 'cdrtfe','freecad', 'p*'   # Test force update on only given packages
-./test_all.ps1 'random 3'                 # Split packages in 3 groups and randomly select and test 1 of those each time
-```
-
-
-**Note**: This can modify package files. Use a disposable checkout or worktree so unrelated local changes are not lost. For real installation, runtime, upgrade, and uninstall coverage, use the Windows workflow above.
-
-## Pushing To Community Repository Via Commit Message
-
-The production AppVeyor build can update and publish packages. For ordinary commit-triggered builds (not scheduled or forced builds), it recognizes special commit-message directives. These are release actions, not tests. Verify the candidate and its upstream payload before publishing.
-
-If the commit message includes `[AU <forced_packages>]`, the `forced_packages` string will be sent to the updater.
-
-Examples:
-- `[AU pkg1 pkg2]`  
-Force the update for `pkg1` and `pkg2`; other automatic packages are still checked.
-- `[AU pkg1:ver1 pkg2 non_existent]`  
-Force `pkg1` and use explicit version `ver1`, force `pkg2` and ignore `non_existent`.
-
-To see how versions behave when package update is forced see the [force documentation](https://github.com/majkinetor/au/blob/master/README.md#force-update).
-
-The `[PUSH pkg1 ... pkgN]` directive is also a production action: AppVeyor locates each selected package's nuspec, runs its `update.ps1` if present, then packs and attempts to publish. This path does not reuse the exact archive from Windows CI, and unattended AU/AppVeyor publication is not gated by the PR runtime workflow. Do not use a push directive to test a package, bypass moderation, or assume tested bytes are identical to the subsequently rebuilt release.
-
-## Start using AU with your own packages
-
-To use this system with your own packages do the following steps:
-
-* Fork this project. If needed, rename it to `au-packages`.
-* Delete all existing packages.
-* Edit the `README.md` header with your repository info.
-* Set your environment variables. See [AU wiki](https://github.com/majkinetor/au/wiki#environment-variables) for details.
-
-Add your own packages now, with this in mind:
-* You can keep both manual and automatic packages together. To get only AU packages any time use `Get-AUPackages` function (alias `lsau` or `gau`)
-* Keep all package additional files in the package directory (icons, screenshots etc.). This keeps everything related to one package in its own directory so it is easy to move it around or remove it.
- 
+Repeat with `-Mode upgrade` on a clean machine. The build writes package files, so review `git diff`. Add a runtime check and catalog entry for each new package. Run `python -m unittest discover -s _scripts` with Python 3.11+ for planner, release integrity and recovery tests. These tests use temporary Git repositories and simulated submissions.

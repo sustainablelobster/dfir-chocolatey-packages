@@ -96,7 +96,7 @@ def main():
                 raise ValueError("Manual release or revision requires one package")
             mode = "manual"
     elif event in ("schedule", "push"):
-        if os.environ.get("CRON") == "37 3 * * 0":
+        if event == "push" or os.environ.get("CRON") == "37 3 * * 0":
             selected = sorted(known)
         else:
             mode = "discover"

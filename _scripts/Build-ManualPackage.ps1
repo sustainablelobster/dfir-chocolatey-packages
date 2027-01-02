@@ -13,7 +13,24 @@ if ($payload) {
     if ($url.EndsWith('/')) { $url += $payload }
     if ($verification -notmatch 'SHA256:\s+([a-fA-F0-9]{64})\b') { throw 'Missing SHA256' }
     $expected = $Matches[1]
-    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "tools/$payload"
+    # These original vendor URLs have changed or disappeared. Extract only the
+    # recorded ZIP from the historical package and enforce the committed SHA256.
+    $sourceVersion = @{timeapp='1.3.2.4'; xwfim='2.1.0.2'}[$Package]
+    if ($sourceVersion) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $source = [IO.Path]::GetTempFileName()
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "https://community.chocolatey.org/api/v2/package/$Package/$sourceVersion" -OutFile $source
+            $zip = [IO.Compression.ZipFile]::OpenRead($source)
+            try {
+                $entry = $zip.GetEntry("tools/$payload")
+                if (-not $entry) { throw 'Missing historical payload' }
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, "$PWD/tools/$payload", $true)
+            } finally { $zip.Dispose() }
+        } finally { Remove-Item $source -Force }
+    } else {
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "tools/$payload"
+    }
     if ((Get-FileHash "tools/$payload").Hash -ne $expected) { throw 'Manual payload checksum mismatch' }
 }
 if ($Version) {

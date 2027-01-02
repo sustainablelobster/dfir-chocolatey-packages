@@ -96,7 +96,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install pinned AU module
+      - name: Install pinned AU module (automatic packages only)
+        if: hashFiles(format('{0}/update.ps1', matrix.package)) != ''
         run: |
           $ErrorActionPreference = 'Stop'
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

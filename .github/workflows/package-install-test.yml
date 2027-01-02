@@ -137,6 +137,22 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Exercise LEAPP discovery in an independent checkout (no publication)
+        if: github.event_name == 'pull_request' && (startsWith(matrix.package, 'aleapp') || startsWith(matrix.package, 'ileapp'))
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'discovery-checkout'
+          git worktree add --detach $root HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Discovery checkout failed' }
+          $temp = Join-Path $env:RUNNER_TEMP 'discovery-probe'
+          $candidate = Join-Path $temp 'candidate'
+          & "$root/_scripts/Build-PackageCandidate.ps1" -Package $env:PACKAGE -OutputDirectory $candidate -Discover
+          # LEAPP always builds a candidate, even if only for coexistence.
+          $env:RUNNER_TEMP = $temp
+          python _scripts/release.py verify
+          if ($LASTEXITCODE -ne 0) { throw 'Discovery candidate validation failed' }
+
   candidates:
     needs: [plan, build]
     if: "!cancelled() && needs.plan.result == 'success'"

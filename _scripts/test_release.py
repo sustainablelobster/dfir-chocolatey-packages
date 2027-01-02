@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
+from urllib.error import HTTPError, URLError
 
 import release
 
@@ -73,16 +75,18 @@ class ReleaseTests(unittest.TestCase):
             release.gate()
         self.assertEqual(self.output()["ready"], {"dcode": "x"})
 
-    def candidate(self):
-        spec = b"<package><metadata><id>demo</id><version>1.2</version></metadata></package>"
+    def candidate(self, name="demo", *, version="1.2", source_spec=None, packed_spec=None, unchanged=False):
+        spec = f"<package><metadata><id>{name}</id><version>{version}</version></metadata></package>".encode()
         Path("metadata").mkdir()
-        Path("metadata/demo.nuspec").write_bytes(spec)
-        with zipfile.ZipFile("demo.nupkg", "w") as package:
-            package.writestr("demo.nuspec", spec)
-        digest = hashlib.sha256(Path("demo.nupkg").read_bytes()).hexdigest().upper()
+        Path("metadata", name + ".nuspec").write_bytes(source_spec or spec)
+        archive = name + ".nupkg"
+        with zipfile.ZipFile(archive, "w") as package:
+            package.writestr(name + ".nuspec", packed_spec or spec)
+        digest = hashlib.sha256(Path(archive).read_bytes()).hexdigest().upper()
         Path("candidate.json").write_text(json.dumps({
-            "version": "1.2", "package": "demo", "sourceCommit": "abc",
-            "sha256": digest, "archive": "demo.nupkg"}))
+            "version": version, "package": name, "sourceCommit": "abc",
+            "sha256": digest, "archive": archive, "unchanged": unchanged,
+            "previousVersion": version if unchanged else "1.1"}))
         return digest
 
     def test_integrity(self):
@@ -94,6 +98,99 @@ class ReleaseTests(unittest.TestCase):
         Path("demo.nupkg").write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "SHA256"):
             release.verify(self.root, "demo", digest)
+
+    def test_unchanged_companion_build_not_release(self):
+        sha = self.candidate("aleapp-gui", unchanged=True)
+        # This is the real build entry point used by the Windows job.
+        Path("candidate").mkdir()
+        for file in (Path("candidate.json"), Path("aleapp-gui.nupkg"), Path("metadata")):
+            file.rename(Path("candidate", file.name))
+        with patch.dict(os.environ, RUNNER_TEMP=str(self.root), PACKAGE="aleapp-gui"):
+            release.check_build()
+        with self.assertRaisesRegex(ValueError, "Unexpected release manifest"):
+            release.verify(self.root / "candidate", "aleapp-gui", sha)
+        selected = Path("reports/report-aleapp")
+        selected.mkdir(parents=True)
+        (selected / "candidate.json").write_text(json.dumps({"package": "aleapp", "unchanged": False,
+                                                              "version": "1.3", "sha256": "new"}))
+        companion = Path("reports/report-aleapp-gui")
+        companion.mkdir()
+        (companion / "candidate.json").write_bytes(Path("candidate/candidate.json").read_bytes())
+        with patch.dict(os.environ, MODE="discover", PACKAGES='["aleapp","aleapp-gui"]'):
+            release.index()
+        self.assertEqual(self.output(), {"packages": ["aleapp", "aleapp-gui"],
+                                         "families": ["aleapp"], "releases": {"aleapp": "new"}})
+        Path("outputs").unlink()
+        (selected / "candidate.json").write_text(json.dumps({"package": "aleapp", "unchanged": True}))
+        with patch.dict(os.environ, MODE="discover", PACKAGES='["aleapp","aleapp-gui"]'):
+            release.index()
+        self.assertEqual(self.output(), {"packages": [], "families": [], "releases": {}})
+
+    def test_test_only_requires_real_unchanged_leapp_version(self):
+        sha = self.candidate("aleapp", unchanged=True)
+        manifest = json.loads(Path("candidate.json").read_text())
+        manifest["previousVersion"] = "1.1"
+        Path("candidate.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "Unexpected release manifest"):
+            release.verify(self.root, "aleapp", sha, allow_test_only=True)
+
+    def test_nuspec_semantic_comparison(self):
+        source = b"""<package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
+            <metadata><id>demo</id><version>1.2</version><description>hello</description>
+            <dependencies><dependency id="python3" version="3.10"/></dependencies>
+            </metadata><files><file src="tools/**" target="tools"/></files></package>"""
+        packed = b"""<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+            <metadata><id>demo</id><version>1.2.0</version><requireLicenseAcceptance>false</requireLicenseAcceptance>
+            <dependencies><dependency version="3.10.0" id="python3"/></dependencies>
+            <description>hello</description></metadata></package>"""
+        digest = self.candidate(source_spec=source, packed_spec=packed)
+        release.verify(self.root, "demo", digest)
+        for bad in (source.replace(b"3.10", b"3.11"),
+                    source.replace(b"hello", b"changed"),
+                    source.replace(b"</metadata>", b"<requireLicenseAcceptance>true</requireLicenseAcceptance></metadata>"),
+                    source.replace(b'<dependencies><dependency id="python3" version="3.10"/></dependencies>', b'')):
+            Path("metadata/demo.nuspec").write_bytes(bad)
+            with self.assertRaisesRegex(ValueError, "Nuspec metadata differs"):
+                release.verify(self.root, "demo", digest)
+
+    def test_feed_preflight(self):
+        ns = "http://schemas.microsoft.com/ado/2007/08/dataservices/metadata"
+        absent = f"""<error xmlns="{ns}"><code/><message>Resource not found for the segment 'Packages'.</message></error>""".encode()
+        missing_page = b'<div id="error404Message">Error 404: Page Not Found.</div>'
+        url = "https://community.chocolatey.org/api/v2/Packages(Id='demo',Version='1.2.0')"
+        page = "https://community.chocolatey.org/packages/demo/1.2.0"
+
+        def http(endpoint, code, body):
+            return HTTPError(endpoint, code, "failure", {}, io.BytesIO(body))
+
+        with patch("release.urlopen", side_effect=[http(url, 404, absent), http(page, 404, missing_page)]) as lookup:
+            release.ensure_unpublished("demo", "1.2")
+            self.assertEqual([c.args[0].full_url for c in lookup.call_args_list], [url, page])
+
+        for code, body in [(404, b'<html/>'), (429, absent), (503, absent)]:
+            with patch("release.urlopen", side_effect=http(url, code, body)):
+                with self.assertRaisesRegex(RuntimeError, "preflight failed"):
+                    release.ensure_unpublished("demo", "1.2")
+        with patch("release.urlopen") as lookup:
+            with self.assertRaisesRegex(RuntimeError, "already has"):
+                release.ensure_unpublished("demo", "1.2.0.0")
+            self.assertEqual(lookup.call_args.args[0].full_url, url)
+
+        # Rejected versions may not appear in OData but exist as version pages.
+        with patch("release.urlopen", side_effect=[http(url, 404, absent), unittest.mock.MagicMock()]):
+            with self.assertRaisesRegex(RuntimeError, "already has"):
+                release.ensure_unpublished("demo", "1.2")
+        for failure in (http(page, 404, b'<html/>'), http(page, 503, missing_page),
+                        http(page + "/redirect", 404, missing_page)):
+            with patch("release.urlopen", side_effect=[http(url, 404, absent), failure]):
+                with self.assertRaisesRegex(RuntimeError, "preflight failed"):
+                    release.ensure_unpublished("demo", "1.2")
+        with patch("release.urlopen", side_effect=URLError("unavailable")):
+            with self.assertRaises(URLError):
+                release.ensure_unpublished("demo", "1.2")
+        with patch("release.urlopen", side_effect=http(url + "/redirect", 404, absent)):
+            with self.assertRaisesRegex(RuntimeError, "preflight failed"):
+                release.ensure_unpublished("demo", "1.2")
 
     def test_recovery(self):
         digest = self.candidate()
@@ -115,7 +212,16 @@ class ReleaseTests(unittest.TestCase):
             if args[0] != "gh":
                 return run(args, **kwargs)
 
-        with patch("subprocess.run", side_effect=fake_download), patch("release.upload") as upload:
+        with patch("subprocess.run", side_effect=fake_download), patch("release.upload") as upload, \
+                patch("release.ensure_unpublished") as preflight:
+            # Existing feed version must stop before a commit, recovery tag or HTTP PUT.
+            preflight.side_effect = RuntimeError("Chocolatey already has demo 1.2")
+            with self.assertRaisesRegex(RuntimeError, "already has"):
+                release.publish_one("demo", digest, self.root, "")
+            self.assertEqual(release.git("rev-parse", "HEAD"), base)
+            self.assertFalse(release.git("ls-remote", "origin", "refs/tags/*"))
+            upload.assert_not_called()
+            preflight.side_effect = None
             upload.side_effect = TimeoutError
             with self.assertRaises(TimeoutError):
                 release.publish_one("demo", digest, self.root, "")

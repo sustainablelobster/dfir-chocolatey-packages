@@ -21,7 +21,9 @@ To create a new package see [Creating the package updater script](https://github
 
 ## Testing the package
 
-In a package directory run: `Test-Package`. This function can be used to start testing in [chocolatey-test-environment](https://github.com/majkinetor/chocolatey-test-environment) via `Vagrant` parameter or it can test packages locally.
+In a package directory, `Test-Package` can test packages locally or use the [chocolatey-test-environment](https://github.com/majkinetor/chocolatey-test-environment) via its `Vagrant` parameter. A successful build or install alone does not prove the installed program works.
+
+The [Windows package installation workflow](.github/workflows/package-install-test.yml) builds a candidate archive once, verifies its hash, installs it on fresh Windows runners, exercises the actual installed program (including GUI launch where appropriate), and checks upgrade and uninstall behavior. It runs on relevant pull requests or by manual dispatch for a configured package. Changes to a package without a runtime smoke-test configuration fail planning rather than silently skipping that package; add the appropriate smoke test and catalog entry before changing an uncovered package. Do not publish from this test workflow. The AU update report above is separate from these runtime test results.
 
 
 ## Automatic package update
@@ -52,7 +54,7 @@ The following global variables influence the execution of `update_all.ps1` scrip
 
 ```powershell
 $au_NoPlugins = $true        #Do not execute plugins
-$au_Push      = $false       #Do not push to chocolatey
+$env:au_Push  = 'false'      #Disable Chocolatey pushing in update_all.ps1
 ```
 
 You can also call AU method `Update-AUPackages` (alias `updateall`) on its own in the repository root. This will just run the updater for the each package without any other option from `update_all.ps1` script. For example to force update of all packages with a single command execute:
@@ -61,7 +63,7 @@ You can also call AU method `Update-AUPackages` (alias `updateall`) on its own i
 
 ## Testing all packages
 
-You can force the update of all or subset of packages to see how they behave when complete update procedure is done:
+`test_all.ps1` force-runs AU update/packaging checks with Chocolatey pushing disabled. It does not install and exercise each program:
 
 
 ```powershell
@@ -71,28 +73,23 @@ You can force the update of all or subset of packages to see how they behave whe
 ```
 
 
-**Note**: If you run this locally your packages will get updated. Use `git reset --hard` after running this to revert the changes.
+**Note**: This can modify package files. Use a disposable checkout or worktree so unrelated local changes are not lost. For real installation, runtime, upgrade, and uninstall coverage, use the Windows workflow above.
 
 ## Pushing To Community Repository Via Commit Message
 
-You can force package update and push using git commit message. AppVeyor build is set up to pass arguments from the commit message to the `./update_all.ps1` script.
+The production AppVeyor build can update and publish packages. For ordinary commit-triggered builds (not scheduled or forced builds), it recognizes special commit-message directives. These are release actions, not tests. Verify the candidate and its upstream payload before publishing.
 
-If commit message includes `[AU <forced_packages>]` message on the first line, the `forced_packages` string will be sent to the updater.
+If the commit message includes `[AU <forced_packages>]`, the `forced_packages` string will be sent to the updater.
 
 Examples:
 - `[AU pkg1 pkg2]`  
-Force update ONLY packages `pkg1` and `pkg2`.
+Force the update for `pkg1` and `pkg2`; other automatic packages are still checked.
 - `[AU pkg1:ver1 pkg2 non_existent]`  
 Force `pkg1` and use explicit version `ver1`, force `pkg2` and ignore `non_existent`.
 
 To see how versions behave when package update is forced see the [force documentation](https://github.com/majkinetor/au/blob/master/README.md#force-update).
 
-You can also push manual packages with command `[PUSH pkg1 ... pkgN]`. This works for any package anywhere in the file hierarchy and will not invoke AU updater at all. 
-
-If there are no changes in the repository use `--allow-empty` git parameter:
-
-    git commit -m '[AU copyq less:2.0]' --allow-empty
-    git push
+The `[PUSH pkg1 ... pkgN]` directive is also a production action: AppVeyor locates each selected package's nuspec, runs its `update.ps1` if present, then packs and attempts to publish. The manual package path therefore does not guarantee that an automatic package is replayed unchanged. It does not reuse the exact archive from Windows CI, and unattended AU/AppVeyor publication is not gated by the PR runtime workflow. Do not use a push directive to test a package, bypass moderation, or assume tested bytes are identical to the subsequently rebuilt release.
 
 ## Start using AU with your own packages
 

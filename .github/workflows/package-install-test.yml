@@ -13,6 +13,8 @@ on:
       - '_scripts/zimmerman-test-catalog.json'
       - '_scripts/leapp-test-catalog.json'
       - '_scripts/other-test-catalog.json'
+      - '_scripts/plan_package_tests.py'
+      - '_scripts/test_plan_package_tests.py'
       - '.github/workflows/package-install-test.yml'
   workflow_dispatch:
     inputs:
@@ -35,41 +37,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Test package-selection rules
+        run: python3 -m unittest discover -s _scripts -p test_plan_package_tests.py
       - id: plan
-        shell: pwsh
+        shell: bash
         env:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REQUESTED_PACKAGE: ${{ inputs.package }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $catalog = Get-Content _scripts/zimmerman-test-catalog.json -Raw | ConvertFrom-Json -AsHashtable
-          $leapp = Get-Content _scripts/leapp-test-catalog.json -Raw | ConvertFrom-Json -AsHashtable
-          $other = Get-Content _scripts/other-test-catalog.json -Raw | ConvertFrom-Json -AsHashtable
-          $known = @(@($catalog.Keys) + @($leapp.Keys) + @($other.Keys) | Sort-Object)
-          if ($env:EVENT -eq 'workflow_dispatch') {
-              if ($env:REQUESTED_PACKAGE) {
-                  if ($known -notcontains $env:REQUESTED_PACKAGE) { throw 'Unknown package smoke-test configuration' }
-                  $selected = @($env:REQUESTED_PACKAGE)
-              } else {
-                  $selected = $known
-              }
-          } else {
-              $changed = @(git diff --name-only "$($env:BASE_SHA)...$($env:HEAD_SHA)")
-              if ($LASTEXITCODE -ne 0) { throw 'Cannot determine changed packages' }
-              $changedPackages = @($changed | ForEach-Object { ($_ -split '/')[0] } | Where-Object { $known -contains $_ } | Sort-Object -Unique)
-              $sharedChanges = @($changed | Where-Object { $_ -in '_scripts/Build-PackageCandidate.ps1','_scripts/Test-PackageInstall.ps1' })
-              if ($sharedChanges.Count -gt 0 -or $changedPackages.Count -eq 0) {
-                  $selected = $known
-              } else {
-                  $selected = $changedPackages
-                  if ($selected.Count -eq 0) { throw 'Changed package is missing a runtime smoke-test configuration' }
-              }
-          }
-          "packages=$(ConvertTo-Json -InputObject @($selected) -Compress)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          $families = @('aleapp','ileapp' | Where-Object { $selected -contains $_ -and $selected -contains "$_-gui" })
-          "leapp_families=$(ConvertTo-Json -InputObject @($families) -Compress)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+        run: python3 _scripts/plan_package_tests.py
 
   build:
     needs: plan
